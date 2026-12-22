@@ -24,7 +24,6 @@ data class Pick(
     val rating: Double,
     val artwork: String,
     val genres: List<Int> = emptyList(),
-    val netflixId: String? = null,
 )
 
 /** A streaming service, with its TMDB provider id. [minVotes] is lower where the catalogue is local. */
@@ -51,7 +50,7 @@ private const val TOP = 20
 private const val MIN_IN_GENRE = 4
 
 /** Goes up when the saved format changes, so an old file is ignored. */
-private const val CACHE_VERSION = 2
+private const val CACHE_VERSION = 3
 
 /** TMDB's genre ids. Films and shows share some and not others. */
 private val GENRES = listOf(
@@ -100,12 +99,8 @@ fun picksByGenre(picks: List<Pick>, isFilm: Boolean, today: LocalDate): List<Pai
         .map { (name, found) -> name to mixForToday(found, today) }
 }
 
-/**
- * The closest link to the title in its own app. Netflix takes an exact title, Disney+ and HBO Max
- * take a search. Null just opens the app.
- */
-fun Pick.link(): String? = when (packageName) {
-    "com.netflix.ninja" -> netflixId?.let { "https://www.netflix.com/title/$it" }
+/** A search for the title in its own app, for the two that take one. */
+fun Pick.searchLink(): String? = when (packageName) {
     "com.disney.disneyplus" -> "https://www.disneyplus.com/search?q=${encode(title)}"
     "com.wbd.stream" -> "https://play.hbomax.com/search?q=${encode(title)}"
     else -> null
@@ -154,11 +149,10 @@ object Popular {
     private fun fetch(): List<Pick> {
         val pool = Executors.newFixedThreadPool(4)
         try {
-            val picks = SERVICES.flatMap { service -> listOf(true, false).map { service to it } }
+            return SERVICES.flatMap { service -> listOf(true, false).map { service to it } }
                 .flatMap { (service, isFilm) -> (1..PAGES).map { page -> pool.submit(Callable { discover(service, isFilm, page) }) } }
                 .flatMap { it.get() }
                 .distinctBy { it.isFilm to it.tmdbId }
-            return withNetflixIds(picks)
         } finally {
             pool.shutdown()
         }
@@ -174,28 +168,12 @@ object Popular {
         return parsePicks(tmdb(path), service.packageName, isFilm)
     }
 
-    /** TMDB doesn't know Netflix's own ids, but Wikidata lists many of them against TMDB's. */
-    fun withNetflixIds(picks: List<Pick>): List<Pick> {
-        val ids = runCatching {
-            listOf(true to "P4947", false to "P4983").flatMap { (isFilm, tmdbProperty) ->
-                val wanted = picks.filter { it.isFilm == isFilm && it.packageName == "com.netflix.ninja" }
-                if (wanted.isEmpty()) return@flatMap emptyList()
-                val query = "SELECT ?t ?n WHERE { VALUES ?t {${wanted.joinToString(" ") { "\"${it.tmdbId}\"" }}} " +
-                    "?f wdt:$tmdbProperty ?t; wdt:P1874 ?n. }"
-                JSONObject(get("https://query.wikidata.org/sparql?format=json&query=${encode(query)}"))
-                    .getJSONObject("results").getJSONArray("bindings").objects()
-                    .map { (isFilm to it.getJSONObject("t").getInt("value")) to it.getJSONObject("n").getString("value") }
-            }.toMap()
-        }.onFailure { Log.w("Popular", "Couldn't look up Netflix ids", it) }.getOrDefault(emptyMap())
-        return picks.map { it.copy(netflixId = ids[it.isFilm to it.tmdbId].takeIf { _ -> it.packageName == "com.netflix.ninja" }) }
-    }
-
     fun tmdb(path: String): String = get("https://api.themoviedb.org/3$path", "Bearer ${BuildConfig.TMDB_TOKEN}")
 
-    private fun get(url: String, authorization: String? = null): String {
+    fun get(url: String, authorization: String? = null, timeout: Int = 12_000): String {
         val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 15_000
+        connection.connectTimeout = timeout
+        connection.readTimeout = timeout
         connection.setRequestProperty("User-Agent", "tv-launcher")
         authorization?.let { connection.setRequestProperty("Authorization", it) }
         try {
@@ -213,7 +191,7 @@ object Popular {
             Pick(
                 it.getInt("id"), it.getBoolean("film"), it.getString("app"), it.getString("title"),
                 it.getString("year"), it.getDouble("rating"), it.getString("art"),
-                it.getJSONArray("genres").ints(), it.optString("netflix").ifEmpty { null },
+                it.getJSONArray("genres").ints(),
             )
         }
     }.getOrNull()
@@ -222,8 +200,9 @@ object Popular {
         val saved = picks.map {
             JSONObject().put("id", it.tmdbId).put("film", it.isFilm).put("app", it.packageName).put("title", it.title)
                 .put("year", it.year).put("rating", it.rating).put("art", it.artwork)
-                .put("genres", JSONArray(it.genres)).put("netflix", it.netflixId.orEmpty())
+                .put("genres", JSONArray(it.genres))
         }
-        cacheFile(context).writeText(JSONObject().put("version", CACHE_VERSION).put("day", day).put("picks", JSONArray(saved)).toString())
+        val file = JSONObject().put("version", CACHE_VERSION).put("day", day).put("picks", JSONArray(saved))
+        cacheFile(context).writeText(file.toString())
     }
 }

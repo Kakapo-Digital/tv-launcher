@@ -64,7 +64,7 @@ object Apps {
                 selector = null
                 if (component?.packageName != packageName) component = null
                 setPackage(packageName)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or (flags and Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
         return (intent != null && start(context, intent)) || open(context, packageName)
     }

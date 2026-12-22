@@ -42,6 +42,6 @@ Without one, everything else still works. The token is built into the APK, so do
 
 Machine settings and keys belong in `local.properties`, which git ignores. Never commit them.
 
-Suggestions come from TMDB, with availability from JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB. Netflix title links come from Wikidata.
+Suggestions come from TMDB, with availability from JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB. Links to titles come from TMDB's where-to-watch pages.
 
 Not affiliated with any of the services it opens.

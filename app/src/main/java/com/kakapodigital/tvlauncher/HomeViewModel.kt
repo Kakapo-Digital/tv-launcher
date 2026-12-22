@@ -109,9 +109,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val picks = Search.find(query, apps.map { it.packageName }.toSet())
                 searchResults = SearchResults.Found(query, picks.map { it.toResult() })
-                // Then swap in exact Netflix links, which take a moment longer to look up.
-                val exact = withContext(Dispatchers.IO) { Popular.withNetflixIds(picks) }
-                searchResults = SearchResults.Found(query, exact.map { it.toResult() })
             } catch (e: IOException) {
                 Log.w("Home", "Couldn't search", e)
                 searchResults = SearchResults.Failed
@@ -167,7 +164,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         title = title,
         detail = listOf(appName(packageName), year, "★ %.1f".format(rating)).filter { it.isNotEmpty() }.joinToString(" · "),
         artwork = artwork.ifEmpty { null },
-        link = link().orEmpty(),
+        link = "",
+        pick = this,
         titleOnCard = true,
     )
 

@@ -36,7 +36,7 @@ import androidx.tv.material3.Text
  * Results appear while typing, and the keyboard's search key moves down to them.
  */
 @Composable
-fun SearchScreen(results: SearchResults, services: String, onSearch: (String) -> Unit, onOpenLink: (String, String) -> Unit) {
+fun SearchScreen(results: SearchResults, services: String, onSearch: (String) -> Unit, onOpenVideo: (Tile) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var goToResults by remember { mutableStateOf(false) }
     val fieldFocus = remember { FocusRequester() }
@@ -71,7 +71,7 @@ fun SearchScreen(results: SearchResults, services: String, onSearch: (String) ->
         )
         if (found != null) {
             Box(Modifier.focusRequester(resultsFocus)) {
-                CardRow(emptyList(), listOf(TileRow("Results", found.tiles)), {}, onOpenLink, {}) {}
+                CardRow(emptyList(), listOf(TileRow("Results", found.tiles)), {}, onOpenVideo, {}) {}
             }
         } else {
             val message = when (results) {

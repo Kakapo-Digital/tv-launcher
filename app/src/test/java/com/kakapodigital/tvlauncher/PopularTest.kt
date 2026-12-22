@@ -3,7 +3,6 @@ package com.kakapodigital.tvlauncher
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PopularTest {
@@ -48,11 +47,5 @@ class PopularTest {
         assertEquals("Dune" to "2021", found.title to found.year)
         assertEquals(listOf(878, 12), found.genres)
         assertEquals("https://image.tmdb.org/t/p/w780/a.jpg", found.artwork)
-    }
-
-    @Test fun linksGetAsCloseAsEachAppAllows() {
-        assertEquals("https://www.netflix.com/title/9", pick(1, "com.netflix.ninja").copy(netflixId = "9").link())
-        assertNull(pick(1, "com.netflix.ninja").link())
-        assertEquals("https://www.disneyplus.com/search?q=Title%201", pick(1, "com.disney.disneyplus").link())
     }
 }

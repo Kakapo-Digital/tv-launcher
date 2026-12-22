@@ -83,10 +83,10 @@ sealed interface Face {
  * videos they go through the rows first, and back returns to the app.
  */
 @Composable
-fun AppRow(section: AppSection, onOpenLive: () -> Unit, onOpenLink: (String, String) -> Unit, onOpenApp: (String) -> Unit) {
+fun AppRow(section: AppSection, onOpenLive: () -> Unit, onOpenVideo: (Tile) -> Unit, onOpenApp: (String) -> Unit) {
     val app = section.app
     val lead = remember(app) { listOfNotNull(Face.App(app), Face.Live.takeIf { app.packageName == TVNZ_PACKAGE }) }
-    CardRow(lead, section.rows, onOpenLive, onOpenLink, onOpenApp) { row ->
+    CardRow(lead, section.rows, onOpenLive, onOpenVideo, onOpenApp) { row ->
         Header(app.name) {
             section.rows.forEachIndexed { index, it ->
                 val selected = index == row
@@ -103,7 +103,7 @@ fun AppRow(section: AppSection, onOpenLive: () -> Unit, onOpenLink: (String, Str
 
 /** Suggestions from every service. The genres come first, and down from there is the carousel. */
 @Composable
-fun GenreRow(section: GenreSection, onOpenLink: (String, String) -> Unit) {
+fun GenreRow(section: GenreSection, onOpenVideo: (Tile) -> Unit) {
     var chosen by rememberSaveable { mutableIntStateOf(0) }
     val current = chosen.coerceAtMost(section.genres.lastIndex)
     // Waits for a pause, so running along the genres doesn't load every row on the way past.
@@ -122,7 +122,7 @@ fun GenreRow(section: GenreSection, onOpenLink: (String, String) -> Unit) {
             // Scrolls far enough to see what each genre brings up, not just the genres.
             Modifier.onFocusChanged { if (it.isFocused) scope.launch { view.bringIntoView() } },
         ) { chosen = it }
-        CardRow(emptyList(), listOf(section.genres[shown.coerceAtMost(section.genres.lastIndex)]), {}, onOpenLink, {}) {}
+        CardRow(emptyList(), listOf(section.genres[shown.coerceAtMost(section.genres.lastIndex)]), {}, onOpenVideo, {}) {}
     }
 }
 
@@ -184,7 +184,7 @@ fun CardRow(
     lead: List<Face>,
     rows: List<TileRow>,
     onOpenLive: () -> Unit,
-    onOpenLink: (String, String) -> Unit,
+    onOpenVideo: (Tile) -> Unit,
     onOpenApp: (String) -> Unit,
     header: @Composable (row: Int) -> Unit,
 ) {
@@ -238,7 +238,7 @@ fun CardRow(
                 when (selected) {
                     is Face.App -> onOpenApp(selected.app.packageName)
                     Face.Live -> onOpenLive()
-                    is Face.Video -> onOpenLink(selected.tile.packageName, selected.tile.link)
+                    is Face.Video -> onOpenVideo(selected.tile)
                 }
             }
             .padding(vertical = 8.dp),

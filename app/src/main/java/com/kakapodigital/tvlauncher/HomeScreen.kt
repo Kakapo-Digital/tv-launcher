@@ -45,6 +45,7 @@ fun HomeScreen(
     model: HomeViewModel,
     onAllowWatchNext: () -> Unit,
     onOpenLink: (packageName: String, link: String) -> Unit,
+    onOpenVideo: (Tile) -> Unit,
     onOpenApp: (packageName: String) -> Unit,
 ) {
     val openLive = { onOpenLink(TVNZ_PACKAGE, TVNZ_1_LIVE) }
@@ -61,7 +62,7 @@ fun HomeScreen(
                     searching = false
                     model.search("")
                 }
-                SearchScreen(model.searchResults, model.searchedServices(), model::search, onOpenLink)
+                SearchScreen(model.searchResults, model.searchedServices(), model::search, onOpenVideo)
                 return@Box
             }
             LaunchedEffect(Unit) { heroFocus.requestFocus() }
@@ -86,8 +87,8 @@ fun HomeScreen(
                         }
                     }
                 }
-                items(home.apps, key = { it.app.packageName }) { AppRow(it, openLive, onOpenLink, onOpenApp) }
-                items(home.suggested, key = { it.title }) { GenreRow(it, onOpenLink) }
+                items(home.apps, key = { it.app.packageName }) { AppRow(it, openLive, onOpenVideo, onOpenApp) }
+                items(home.suggested, key = { it.title }) { GenreRow(it, onOpenVideo) }
                 if (home.suggested.isNotEmpty()) {
                     item(key = "credit") {
                         // TMDB and JustWatch both ask to be credited where their data is used.

@@ -4,8 +4,8 @@ import android.content.Context
 import android.database.Cursor
 import android.media.tv.TvContract
 
-/** Something in an app's section that opens in that app. */
-data class Tile(val packageName: String, val title: String, val detail: String?, val artwork: String?, val link: String, val titleOnCard: Boolean = false, val badge: String? = null)
+/** Something in an app's section that opens in that app. One from TMDB has a [pick] to look its link up with. */
+data class Tile(val packageName: String, val title: String, val detail: String?, val artwork: String?, val link: String, val titleOnCard: Boolean = false, val badge: String? = null, val pick: Pick? = null)
 
 /**
  * The shared rows apps publish for a TV home screen, in the order we want them. Others are ignored.
