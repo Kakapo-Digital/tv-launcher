@@ -85,6 +85,10 @@ fun mixForToday(picks: List<Pick>, today: LocalDate): List<Pick> {
     }
 }
 
+/** What's most popular on one service, in an order that changes daily. */
+fun popularOn(packageName: String, picks: List<Pick>, isFilm: Boolean, today: LocalDate): List<Pick> =
+    mixForToday(picks.filter { it.packageName == packageName && it.isFilm == isFilm }.take(TOP), today)
+
 /** The rows to choose between: everything first, then each genre with enough in it. */
 fun picksByGenre(picks: List<Pick>, isFilm: Boolean, today: LocalDate): List<Pair<String, List<Pick>>> {
     val ofKind = picks.filter { it.isFilm == isFilm }

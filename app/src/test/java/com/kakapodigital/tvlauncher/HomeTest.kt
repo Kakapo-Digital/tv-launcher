@@ -29,10 +29,17 @@ class HomeTest {
         assertEquals(listOf("a", "b"), picked.getValue(YOUTUBE_PACKAGE).map { it.title })
     }
 
+    private val tile = listOf(Tile("app", "Title", null, null, "https://a.nz/1"))
+
+    private fun labels(app: String, watching: List<Tile>, own: List<Tile>) = appRows(app, watching, own, tile, tile).map { it.label }
+
     @Test fun youtubeStartsOnSuggestedAndTheRestOnKeepWatching() {
-        val tile = listOf(Tile("app", "Title", null, null, "https://a.nz/1"))
-        assertEquals(listOf("Suggested", "Keep watching"), appRows(YOUTUBE_PACKAGE, tile, tile).map { it.label })
-        assertEquals(listOf("Keep watching", "Suggested"), appRows(TVNZ_PACKAGE, tile, tile).map { it.label })
-        assertEquals(listOf("Suggested"), appRows(TVNZ_PACKAGE, emptyList(), tile).map { it.label })
+        assertEquals(listOf("Suggested", "Keep watching"), labels(YOUTUBE_PACKAGE, tile, tile))
+        assertEquals(listOf("Keep watching", "Suggested"), labels("com.disney.disneyplus", tile, tile))
+    }
+
+    @Test fun appsWithoutTheirOwnSuggestionsGetShowsAndMoviesInSeparateRows() {
+        assertEquals(listOf("Keep watching", "Suggested TV shows", "Suggested movies"), labels(TVNZ_PACKAGE, tile, emptyList()))
+        assertEquals(listOf("Suggested TV shows", "Suggested movies"), labels("com.mediaworks.android.tv", emptyList(), emptyList()))
     }
 }

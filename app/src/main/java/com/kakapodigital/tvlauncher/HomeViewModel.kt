@@ -13,8 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val MAX_POPULAR = 20
-
 /** One card in the top carousel. A null [video] is the live TV card. */
 data class HeroCard(val video: WatchNextItem?, val appName: String)
 
@@ -26,10 +24,25 @@ data class AppSection(val app: AppCard, val rows: List<TileRow>)
 /** Suggestions from every service, with one row for each genre. */
 data class GenreSection(val title: String, val genres: List<TileRow>)
 
-/** The rows an app offers, best first. YouTube is for finding something new, the rest for carrying on. */
-fun appRows(packageName: String, keepWatching: List<Tile>, suggested: List<Tile>): List<TileRow> {
-    val rows = listOf(TileRow("Keep watching", keepWatching), TileRow("Suggested", suggested))
-    return (if (packageName == YOUTUBE_PACKAGE) rows.reversed() else rows).filter { it.tiles.isNotEmpty() }
+/**
+ * The rows an app offers, best first. YouTube is for finding something new, the rest for carrying
+ * on. An app's own suggestions know the viewer, so [popularShows] and [popularFilms] only stand in
+ * when it has none.
+ */
+fun appRows(
+    packageName: String,
+    keepWatching: List<Tile>,
+    suggested: List<Tile>,
+    popularShows: List<Tile>,
+    popularFilms: List<Tile>,
+): List<TileRow> {
+    val watching = listOf(TileRow("Keep watching", keepWatching))
+    val suggestions = if (suggested.isNotEmpty()) {
+        listOf(TileRow("Suggested", suggested))
+    } else {
+        listOf(TileRow("Suggested TV shows", popularShows), TileRow("Suggested movies", popularFilms))
+    }
+    return (if (packageName == YOUTUBE_PACKAGE) suggestions + watching else watching + suggestions).filter { it.tiles.isNotEmpty() }
 }
 
 data class Home(
@@ -81,11 +94,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         return Home(
             hero = heroCards(watching, isLiveTvTime(LocalDateTime.now()), ::appName),
             apps = apps.map { app ->
-                // An app's own suggestions know the viewer, so they beat what's merely popular.
-                val suggestions = suggested[app.packageName].orEmpty()
-                    .ifEmpty { picks.filter { it.packageName == app.packageName }.take(MAX_POPULAR).map { it.toTile() } }
                 val inProgress = watching.filter { it.packageName == app.packageName }.map { it.toTile() }
-                AppSection(app, appRows(app.packageName, inProgress, suggestions))
+                fun popular(isFilm: Boolean) = popularOn(app.packageName, picks, isFilm, LocalDate.now()).map { it.toTile() }
+                AppSection(
+                    app,
+                    appRows(app.packageName, inProgress, suggested[app.packageName].orEmpty(), popular(isFilm = false), popular(isFilm = true)),
+                )
             },
             suggested = listOf("Suggested movies" to true, "Suggested TV shows" to false).map { (title, isFilm) ->
                 GenreSection(title, picksByGenre(picks, isFilm, LocalDate.now()).map { (genre, found) -> TileRow(genre, found.map { it.toTile() }) })

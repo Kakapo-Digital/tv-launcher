@@ -34,6 +34,12 @@ class PopularTest {
         assertEquals((1..4).toSet(), rows[1].second.map { it.tmdbId }.toSet())
     }
 
+    @Test fun oneServicesFilmsAndShowsStaySeparate() {
+        val picks = listOf(pick(1, "a"), pick(2, "a", film = false), pick(3, "b"))
+        assertEquals(listOf(1), popularOn("a", picks, isFilm = true, today).map { it.tmdbId })
+        assertEquals(listOf(2), popularOn("a", picks, isFilm = false, today).map { it.tmdbId })
+    }
+
     @Test fun readsTmdbAndSkipsTitlesWithoutArtwork() {
         val response = """{"results":[
             {"id":1,"title":"Dune","release_date":"2021-09-15","vote_average":7.8,"backdrop_path":"/a.jpg","genre_ids":[878,12]},
