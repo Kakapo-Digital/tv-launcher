@@ -35,7 +35,7 @@ class HomeTest {
 
     @Test fun youtubeStartsOnSuggestedAndTheRestOnKeepWatching() {
         assertEquals(listOf("Suggested", "Keep watching"), labels(YOUTUBE_PACKAGE, tile, tile))
-        assertEquals(listOf("Keep watching", "Suggested"), labels("com.disney.disneyplus", tile, tile))
+        assertEquals(listOf("Keep watching", "Suggested"), labels("another.app", tile, tile))
     }
 
     @Test fun appsWithoutTheirOwnSuggestionsGetShowsAndMoviesInSeparateRows() {

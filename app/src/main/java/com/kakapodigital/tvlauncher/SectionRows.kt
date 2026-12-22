@@ -80,7 +80,7 @@ private sealed interface Face {
 /**
  * An app's section, laid out like a table: the app itself, then its rows of videos. TVNZ's live
  * card counts as part of the app. From the app, up and down go to the next section. In among the
- * videos they swap rows, round and round, and back returns to the app.
+ * videos they go through the rows first, and back returns to the app.
  */
 @Composable
 fun AppRow(section: AppSection, onOpenLive: () -> Unit, onOpenLink: (String, String) -> Unit, onOpenApp: (String) -> Unit) {
@@ -222,15 +222,17 @@ private fun CardRow(
         Modifier
             .fillMaxWidth()
             .turnsWithRemote { step -> state.index = (state.index + step).coerceIn(faces.indices) }
-            .swapsWithRemote({ rows.size > 1 && state.index >= lead.size }) { direction ->
+            .swapsWithRemote({ state.index >= lead.size }) { direction ->
+                if (row + direction !in rows.indices) return@swapsWithRemote false
                 places[row] = state.index
-                row = (row + direction).mod(rows.size)
+                row += direction
                 state.index = places[row]
                 scope.launch {
                     slide.snapTo(direction.toFloat())
                     state.position.snapTo(state.index.toFloat())
                     slide.animateTo(0f, spring(stiffness = 700f))
                 }
+                true
             }
             .clickable(interactions, indication = null) {
                 when (selected) {

@@ -60,18 +60,17 @@ fun Modifier.turnsWithRemote(onStep: (Int) -> Unit) = onPreviewKeyEvent { event 
 }
 
 /**
- * While [enabled], up and down swap rows instead of moving focus. One press is one swap: holding
- * the button does nothing more.
+ * While [active], up and down go to [onSwap] first. It returns false when there's no row that way,
+ * and focus moves on as usual. One press is one step: holding the button does nothing more.
  */
-fun Modifier.swapsWithRemote(enabled: () -> Boolean, onSwap: (Int) -> Unit) = onPreviewKeyEvent { event ->
+fun Modifier.swapsWithRemote(active: () -> Boolean, onSwap: (Int) -> Boolean) = onPreviewKeyEvent { event ->
     val direction = when (event.key) {
         Key.DirectionUp -> -1
         Key.DirectionDown -> 1
         else -> 0
     }
-    if (direction == 0 || !enabled()) return@onPreviewKeyEvent false
-    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) onSwap(direction)
-    true
+    if (direction == 0 || event.type != KeyEventType.KeyDown || !active()) return@onPreviewKeyEvent false
+    event.nativeKeyEvent.repeatCount > 0 || onSwap(direction)
 }
 
 /**
