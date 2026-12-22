@@ -1,0 +1,87 @@
+package com.kakapodigital.tvlauncher
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Button
+import androidx.tv.material3.Card
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import androidx.tv.material3.darkColorScheme
+
+object Palette {
+    val Background = Color(0xFF0B0D10)
+    val Card = Color(0xFF1A2027)
+    val Accent = Color(0xFF7FD6B4)
+    val Muted = Color(0xFFA9B4BD)
+    val LiveRed = Color(0xFFB3261E)
+}
+
+val SidePadding = 48.dp
+
+@Composable
+fun HomeScreen(
+    model: HomeViewModel,
+    onAllowWatchNext: () -> Unit,
+    onOpenLink: (packageName: String, link: String) -> Unit,
+    onOpenApp: (packageName: String) -> Unit,
+) {
+    val openLive = { onOpenLink(TVNZ_PACKAGE, TVNZ_1_LIVE) }
+    val heroState = remember { CarouselState() }
+    val heroFocus = remember { FocusRequester() }
+
+    MaterialTheme(colorScheme = darkColorScheme(primary = Palette.Accent, background = Palette.Background)) {
+        // The window itself draws the background, so it is only painted once per frame.
+        Box(Modifier.fillMaxSize()) {
+            val home = model.home ?: return@Box
+            LaunchedEffect(Unit) { heroFocus.requestFocus() }
+
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 20.dp, bottom = 40.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "hero") {
+                    HeroCarousel(home.hero, heroState, Modifier.focusRequester(heroFocus)) { card ->
+                        if (card.video == null) openLive() else onOpenLink(card.video.packageName, card.video.link.orEmpty())
+                    }
+                }
+                if (home.needsPermission) {
+                    item(key = "permission") {
+                        Button(onAllowWatchNext, Modifier.padding(horizontal = SidePadding)) {
+                            Text("Show what I've been watching")
+                        }
+                    }
+                }
+                items(home.sections, key = { it.app.packageName }) { section ->
+                    AppCarousel(section, openLive, onOpenLink, onOpenApp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun OneLine(text: String, color: Color, modifier: Modifier = Modifier, weight: FontWeight = FontWeight.Normal) = Text(
+    text,
+    modifier,
+    color = color,
+    fontWeight = weight,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis,
+    style = MaterialTheme.typography.bodySmall,
+)
