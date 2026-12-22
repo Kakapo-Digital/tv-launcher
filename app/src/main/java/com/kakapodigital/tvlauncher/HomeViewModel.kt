@@ -3,6 +3,7 @@ package com.kakapodigital.tvlauncher
 import android.app.Application
 import android.util.Log
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -78,6 +79,15 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private var apps: List<AppCard> = emptyList()
+
+    /** Goes up by one each time the page should return to the top. */
+    var topTrips by mutableIntStateOf(0)
+        private set
+
+    fun goToTop() {
+        search("")
+        topTrips++
+    }
 
     /** Runs each time the home screen comes back, so it reflects what was just watched. */
     fun refresh(canReadListings: Boolean) {

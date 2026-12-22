@@ -19,6 +19,13 @@ object Shortcuts {
         Shortcut("screensaver", "Screensaver", Intent("com.google.android.pano.action.SLEEP"), shownAtFirst = true),
         Shortcut("network", "Wi-Fi", Intent(Settings.ACTION_WIFI_SETTINGS), shownAtFirst = true),
         Shortcut("sound", "Display & sound", Intent(Settings.ACTION_SOUND_SETTINGS), shownAtFirst = true),
+        // The way out to the TV's usual home screen when this one has taken its place.
+        Shortcut(
+            "google",
+            "Google home",
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage("com.google.android.apps.tv.launcherx"),
+            shownAtFirst = true,
+        ),
         Shortcut("ambient", "Screensaver options", Intent("com.google.android.tv.settings.ambient")),
         Shortcut("apps", "Apps", Intent(Settings.ACTION_MANAGE_ALL_APPLICATIONS_SETTINGS)),
         Shortcut("storage", "Storage", Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)),

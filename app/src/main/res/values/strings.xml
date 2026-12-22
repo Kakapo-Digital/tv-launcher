@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">TV Launcher</string>
+    <string name="home_button">Home button opens TV Launcher</string>
+    <string name="home_button_description">Makes the Home button open TV Launcher instead of the TV\'s own home screen. It only responds to the Home button, and can\'t see what\'s on screen. Turn it off to go back to the usual home screen.</string>
 </resources>

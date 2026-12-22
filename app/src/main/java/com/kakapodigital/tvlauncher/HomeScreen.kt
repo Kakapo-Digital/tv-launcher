@@ -19,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -54,6 +53,7 @@ val SidePadding = 48.dp
 @Composable
 fun HomeScreen(
     model: HomeViewModel,
+    isHomeScreen: Boolean,
     onAllowWatchNext: () -> Unit,
     onOpenLink: (packageName: String, link: String) -> Unit,
     onOpenVideo: (Tile) -> Unit,
@@ -71,15 +71,11 @@ fun HomeScreen(
     var heroFocused by remember { mutableStateOf(false) }
     // Stays set while a settings screen is open, so coming back finds the row still there.
     var aboveHero by remember { mutableStateOf(false) }
-    // Going up by one takes the page back to the top.
-    var topTrips by remember { mutableIntStateOf(0) }
-    fun goToTop() {
+    LaunchedEffect(model.topTrips) {
         searching = false
-        model.search("")
         heroState.index = 0
-        topTrips++
     }
-    WhenTvSleeps(::goToTop)
+    WhenTvSleeps(model::goToTop)
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Palette.Accent, background = Palette.Background)) {
         // The window itself draws the background, so it is only painted once per frame.
@@ -93,12 +89,12 @@ fun HomeScreen(
                 SearchScreen(model.searchResults, model.searchedServices(), model::search, onOpenVideo)
                 return@Box
             }
-            LaunchedEffect(topTrips) {
+            LaunchedEffect(model.topTrips) {
                 list.scrollToItem(0)
                 heroFocus.requestFocus()
             }
-            // One press from anywhere. From the top carousel, back leaves as usual.
-            BackHandler(!heroFocused) { goToTop() }
+            // One press from anywhere. At the top, back leaves, unless this is the home screen.
+            BackHandler(!heroFocused || isHomeScreen) { model.goToTop() }
 
             LazyColumn(
                 Modifier.fillMaxSize(),

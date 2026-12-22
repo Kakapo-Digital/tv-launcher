@@ -11,7 +11,13 @@ A clean, ad-free home screen for Google TV and Android TV, built with Jetpack Co
 
 Back returns to the top from anywhere, and it always starts there after the TV has been off.
 
-It runs as a normal app for now, and doesn't register as a home screen.
+## Use it as the home screen
+
+It runs as a normal app until you choose otherwise. To make the Home button open it, go to the TV's Settings > System > Accessibility and turn on "Home button opens TV Launcher". It also opens when the TV restarts. Holding Home still opens the TV's own panel, and "Google home" in the settings row opens the usual home screen.
+
+To go back, turn it off in the same place, or uninstall the app. The TV's own launcher is never changed.
+
+This uses an accessibility service because Google TV always prefers its own launcher as the home app. The service asks only for button presses, acts only on Home, and can't read the screen.
 
 ## Build and install
 

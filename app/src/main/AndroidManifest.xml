@@ -22,6 +22,11 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
         </intent>
+        <!-- Google's own home screen. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
         <!-- The settings row: the screensaver, then each settings screen. -->
         <intent>
             <action android:name="com.google.android.pano.action.SLEEP" />
@@ -61,17 +66,31 @@
         android:label="@string/app_name"
         android:theme="@style/AppTheme">
 
-        <!-- No HOME category yet, on purpose: it would make this a home screen candidate,
-             and the stock launcher stays in charge until this one is finished. -->
+        <!-- No HOME category: Google TV ignores it in favour of its own launcher. HomeButton does the job. -->
         <activity
             android:name=".MainActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustNothing">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Off until someone turns it on in the TV's accessibility settings. -->
+        <service
+            android:name=".HomeButton"
+            android:exported="true"
+            android:label="@string/home_button"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/home_button" />
+        </service>
     </application>
 </manifest>

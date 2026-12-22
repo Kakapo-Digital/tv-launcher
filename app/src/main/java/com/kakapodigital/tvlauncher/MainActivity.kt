@@ -1,5 +1,6 @@
 package com.kakapodigital.tvlauncher
 
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
@@ -24,6 +25,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             HomeScreen(
                 model = model,
+                isHomeScreen = HomeButton.isOn,
                 onAllowWatchNext = { askPermission.launch(READ_TV_LISTINGS) },
                 onOpenLink = { packageName, link -> report(Apps.openLink(this, packageName, link)) },
                 onOpenVideo = ::openVideo,
@@ -36,6 +38,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         model.refresh(checkSelfPermission(READ_TV_LISTINGS) == PackageManager.PERMISSION_GRANTED)
+    }
+
+    /** The Home button, or opening the app again while it's running. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        opening?.cancel()
+        model.goToTop()
     }
 
     private fun openVideo(tile: Tile) {
