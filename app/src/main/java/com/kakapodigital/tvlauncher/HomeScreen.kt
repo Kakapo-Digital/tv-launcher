@@ -67,8 +67,18 @@ fun HomeScreen(
                         }
                     }
                 }
-                items(home.sections, key = { it.app.packageName }) { section ->
-                    AppCarousel(section, openLive, onOpenLink, onOpenApp)
+                items(home.sections, key = { it.key }) { section ->
+                    SectionCarousel(section, openLive, onOpenLink, onOpenApp)
+                }
+                if (home.usesTmdb) {
+                    item(key = "credit") {
+                        // TMDB and JustWatch both ask to be credited where their data is used.
+                        OneLine(
+                            "Suggestions from TMDB, availability from JustWatch. Uses the TMDB API but is not endorsed or certified by TMDB.",
+                            Palette.Muted,
+                            Modifier.padding(horizontal = SidePadding),
+                        )
+                    }
                 }
             }
         }

@@ -4,7 +4,8 @@ A clean, ad-free home screen for Google TV and Android TV, built with Jetpack Co
 
 - **Jump back in:** a looping carousel of what you're partway through, across the apps that publish to Android TV's shared Watch Next list. Films watched to the credits are left out.
 - **Live TV:** a card that opens TVNZ 1 live, and moves to the front of the carousel at live TV times.
-- **A section per app:** opens the app, or one of the videos it suggests. Apps that don't share suggestions show what you're partway through instead.
+- **A section per app:** opens the app, or one of the videos it suggests. Apps that don't share suggestions show what you're partway through, then what's popular on that service.
+- **Suggested movies and TV shows:** a daily mix of well-rated titles included with your services. Never rentals or purchases.
 
 It runs as a normal app for now, and doesn't register as a home screen.
 
@@ -21,12 +22,25 @@ Use the release build on a real device. The debug build is very slow on a Chrome
 
 On first run, choose "Show what I've been watching" and allow access to TV listings.
 
+### Suggested movies and TV shows
+
+These need a free [TMDB](https://www.themoviedb.org/settings/api) API Read Access Token. Add it to `local.properties`:
+
+```properties
+tmdb.token=YOUR_TOKEN
+```
+
+Without one, everything else still works. The token is built into the APK, so don't share an APK you built with yours.
+
 ## Make it yours
 
 - Apps, their order, and live TV times: `Apps.kt`
 - The live channel: `LiveTv.kt`
 - Which suggestion rows each app shows: `Suggestions.kt`
+- Streaming services, region and rating cut-offs: `Popular.kt`
 
 Machine settings and keys belong in `local.properties`, which git ignores. Never commit them.
+
+Suggestions come from TMDB, with availability from JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB. Netflix title links come from Wikidata.
 
 Not affiliated with any of the services it opens.

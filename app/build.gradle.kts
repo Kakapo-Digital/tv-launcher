@@ -1,6 +1,13 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// Keys live in local.properties, which git ignores. Without one, the suggested rows are left out.
+val localProperties = Properties().apply {
+    providers.fileContents(rootProject.layout.projectDirectory.file("local.properties")).asText.orNull?.let { load(it.reader()) }
 }
 
 android {
@@ -13,6 +20,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
+        buildConfigField("String", "TMDB_TOKEN", "\"${localProperties.getProperty("tmdb.token", "")}\"")
     }
 
     buildTypes {
@@ -25,7 +33,10 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {
@@ -38,4 +49,5 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     testImplementation(libs.junit)
+    testImplementation(libs.json)
 }

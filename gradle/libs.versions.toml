@@ -7,6 +7,7 @@ lifecycle = "2.11.1"
 tvMaterial = "1.1.0"
 coil = "3.6.3"
 junit = "4.13.2"
+json = "20250517"
 
 [libraries]
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
@@ -17,6 +18,7 @@ lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", v
 tv-material = { module = "androidx.tv:tv-material", version.ref = "tvMaterial" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+json = { module = "org.json:json", version.ref = "json" }
 junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]

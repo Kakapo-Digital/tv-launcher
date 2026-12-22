@@ -1,10 +1,12 @@
 package com.kakapodigital.tvlauncher
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +21,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
@@ -42,18 +45,18 @@ private val Peek = 26.dp
 private const val VISIBLE_AHEAD = 3
 
 private sealed interface Face {
-    data object App : Face
+    data class App(val app: AppCard) : Face
     data object Live : Face
     data class Video(val tile: Tile) : Face
 }
 
 /**
- * One app's section: the app itself as the big card, with its videos following to the right.
- * Moving right slides the next card into the big spot. Coming back always starts on the app.
+ * One row: a big card on the left, usually the app itself, with videos following to the right.
+ * Moving right slides the next card into the big spot. Coming back always starts at the first.
  */
 @Composable
-fun AppCarousel(
-    section: AppSection,
+fun SectionCarousel(
+    section: Section,
     onOpenLive: () -> Unit,
     onOpenLink: (String, String) -> Unit,
     onOpenApp: (String) -> Unit,
@@ -61,8 +64,8 @@ fun AppCarousel(
     val app = section.app
     val faces = remember(section) {
         buildList {
-            add(Face.App)
-            if (app.packageName == TVNZ_PACKAGE) add(Face.Live)
+            if (app != null) add(Face.App(app))
+            if (app?.packageName == TVNZ_PACKAGE) add(Face.Live)
             section.tiles.mapTo(this) { Face.Video(it) }
         }
     }
@@ -79,7 +82,7 @@ fun AppCarousel(
             .turnsWithRemote { step -> state.index = (state.index + step).coerceIn(faces.indices) }
             .clickable(interactions, indication = null) {
                 when (selected) {
-                    Face.App -> onOpenApp(app.packageName)
+                    is Face.App -> onOpenApp(selected.app.packageName)
                     Face.Live -> onOpenLive()
                     is Face.Video -> onOpenLink(selected.tile.packageName, selected.tile.link)
                 }
@@ -92,7 +95,7 @@ fun AppCarousel(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(app.name, color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text(section.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
             section.note?.let { Text(it, color = Palette.Muted, style = MaterialTheme.typography.bodySmall) }
         }
         Box(Modifier.fillMaxWidth().height(BigCard.height)) {
@@ -101,7 +104,7 @@ fun AppCarousel(
                 key(slot) {
                     CarouselCard(BigCard, Modifier, place = { placeInRow(slot - state.position.value) }) {
                         when (val face = faces[slot]) {
-                            Face.App -> AppFace(app)
+                            is Face.App -> AppFace(face.app)
                             Face.Live -> LiveFace()
                             is Face.Video -> TileFace(face.tile)
                         }
@@ -113,7 +116,6 @@ fun AppCarousel(
                 // Fills the space the smaller cards leave beside the big one.
                 Caption(
                     selected,
-                    app.name,
                     Modifier
                         .align(Alignment.BottomStart)
                         .padding(start = SidePadding + BigCard.width + Gap, end = SidePadding, bottom = 4.dp),
@@ -151,7 +153,7 @@ private fun AppFace(app: AppCard) = Box(Modifier.fillMaxSize(), contentAlignment
 }
 
 @Composable
-private fun TileFace(tile: Tile) {
+private fun BoxScope.TileFace(tile: Tile) {
     if (tile.packageName == SPOTIFY_PACKAGE) {
         // Covers are square, so show all of it, with a faint copy filling the sides.
         AsyncImage(tile.artwork, null, Modifier.fillMaxSize(), alpha = 0.3f, contentScale = ContentScale.Crop)
@@ -159,13 +161,29 @@ private fun TileFace(tile: Tile) {
     } else {
         AsyncImage(tile.artwork, tile.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
+    // Apps put the title in their own artwork. TMDB's pictures have none, so add it.
+    if (tile.titleOnCard) {
+        Text(
+            tile.title,
+            Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Palette.Background.copy(alpha = 0.9f))))
+                .padding(start = 16.dp, end = 16.dp, top = 40.dp, bottom = 14.dp),
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.titleLarge,
+        )
+    }
 }
 
 /** Only the selected card is named, which keeps the row clean. */
 @Composable
-private fun Caption(selected: Face, appName: String, modifier: Modifier) {
+private fun Caption(selected: Face, modifier: Modifier) {
     val (title, detail) = when (selected) {
-        Face.App -> "Open $appName" to null
+        is Face.App -> "Open ${selected.app.name}" to null
         Face.Live -> "TVNZ 1" to "Watch live now"
         is Face.Video -> selected.tile.title to selected.tile.detail
     }

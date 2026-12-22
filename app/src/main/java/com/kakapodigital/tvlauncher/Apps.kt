@@ -58,6 +58,7 @@ object Apps {
      * link published by one app should never be able to start something in another.
      */
     fun openLink(context: Context, packageName: String, link: String): Boolean {
+        if (link.isEmpty()) return open(context, packageName)
         val intent = runCatching { Intent.parseUri(link, Intent.URI_INTENT_SCHEME) }.getOrNull()
             ?.apply {
                 selector = null

@@ -5,7 +5,7 @@ import android.database.Cursor
 import android.media.tv.TvContract
 
 /** Something in an app's section that opens in that app. */
-data class Tile(val packageName: String, val title: String, val detail: String?, val artwork: String?, val link: String)
+data class Tile(val packageName: String, val title: String, val detail: String?, val artwork: String?, val link: String, val titleOnCard: Boolean = false)
 
 /** The shared rows apps publish for a TV home screen, in the order we want them. Others are ignored. */
 private val WANTED_ROWS = mapOf(
