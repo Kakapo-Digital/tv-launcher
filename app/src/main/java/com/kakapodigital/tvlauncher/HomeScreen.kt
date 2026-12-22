@@ -1,7 +1,9 @@
 package com.kakapodigital.tvlauncher
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -9,7 +11,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -43,21 +50,33 @@ fun HomeScreen(
     val openLive = { onOpenLink(TVNZ_PACKAGE, TVNZ_1_LIVE) }
     val heroState = remember { CarouselState() }
     val heroFocus = remember { FocusRequester() }
+    var searching by rememberSaveable { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Palette.Accent, background = Palette.Background)) {
         // The window itself draws the background, so it is only painted once per frame.
         Box(Modifier.fillMaxSize()) {
             val home = model.home ?: return@Box
+            if (searching) {
+                BackHandler {
+                    searching = false
+                    model.search("")
+                }
+                SearchScreen(model.searchResults, model.searchedServices(), model::search, onOpenLink)
+                return@Box
+            }
             LaunchedEffect(Unit) { heroFocus.requestFocus() }
 
             LazyColumn(
                 Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 20.dp, bottom = 40.dp),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "hero") {
-                    HeroCarousel(home.hero, heroState, Modifier.focusRequester(heroFocus)) { card ->
-                        if (card.video == null) openLive() else onOpenLink(card.video.packageName, card.video.link.orEmpty())
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (Search.available) OneLine("↑  Search", Palette.Muted)
+                        HeroCarousel(home.hero, heroState, Modifier.focusRequester(heroFocus).onUp { searching = Search.available }) { card ->
+                            if (card.video == null) openLive() else onOpenLink(card.video.packageName, card.video.link.orEmpty())
+                        }
                     }
                 }
                 if (home.needsPermission) {

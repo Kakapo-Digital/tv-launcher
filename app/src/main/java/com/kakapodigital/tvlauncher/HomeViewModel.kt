@@ -7,11 +7,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONException
 
 /** One card in the top carousel. A null [video] is the live TV card. */
 data class HeroCard(val video: WatchNextItem?, val appName: String)
@@ -62,6 +66,13 @@ fun heroCards(watching: List<WatchNextItem>, liveFirst: Boolean, appName: (Strin
     return if (liveFirst) live + videos else videos + live
 }
 
+sealed interface SearchResults {
+    data object None : SearchResults
+    data object Searching : SearchResults
+    data object Failed : SearchResults
+    data class Found(val query: String, val tiles: List<Tile>) : SearchResults
+}
+
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     var home by mutableStateOf<Home?>(null)
         private set
@@ -78,6 +89,49 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             if (today != saved) home = withContext(Dispatchers.IO) { load(canReadListings, today) }
         }
     }
+
+    var searchResults by mutableStateOf<SearchResults>(SearchResults.None)
+        private set
+
+    private var searching: Job? = null
+
+    /** Called on every letter, so it waits for a pause in the typing. */
+    fun search(text: String) {
+        searching?.cancel()
+        val query = text.trim()
+        if (query.length < 2) {
+            searchResults = SearchResults.None
+            return
+        }
+        searching = viewModelScope.launch {
+            delay(350)
+            if (searchResults !is SearchResults.Found) searchResults = SearchResults.Searching
+            try {
+                val picks = Search.find(query, apps.map { it.packageName }.toSet())
+                searchResults = SearchResults.Found(query, picks.map { it.toResult() })
+                // Then swap in exact Netflix links, which take a moment longer to look up.
+                val exact = withContext(Dispatchers.IO) { Popular.withNetflixIds(picks) }
+                searchResults = SearchResults.Found(query, exact.map { it.toResult() })
+            } catch (e: IOException) {
+                Log.w("Home", "Couldn't search", e)
+                searchResults = SearchResults.Failed
+            } catch (e: JSONException) {
+                Log.w("Home", "Couldn't read the search results", e)
+                searchResults = SearchResults.Failed
+            }
+        }
+    }
+
+    /** The services search covers, for its opening message. */
+    fun searchedServices(): String = apps.filter { app -> SERVICES.any { it.packageName == app.packageName } }
+        .map { it.name }
+        .let { if (it.size < 2) it.joinToString() else it.dropLast(1).joinToString() + " or " + it.last() }
+
+    private fun Pick.toResult() = toTile().copy(
+        detail = listOf(if (isFilm) "Movie" else "TV show", year, if (rating > 0) "★ %.1f".format(rating) else "")
+            .filter { it.isNotEmpty() }.joinToString(" · "),
+        badge = appName(packageName),
+    )
 
     private fun load(canReadListings: Boolean, popular: List<Pick>): Home {
         val context = getApplication<Application>()
@@ -112,7 +166,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         packageName = packageName,
         title = title,
         detail = listOf(appName(packageName), year, "★ %.1f".format(rating)).filter { it.isNotEmpty() }.joinToString(" · "),
-        artwork = artwork,
+        artwork = artwork.ifEmpty { null },
         link = link().orEmpty(),
         titleOnCard = true,
     )

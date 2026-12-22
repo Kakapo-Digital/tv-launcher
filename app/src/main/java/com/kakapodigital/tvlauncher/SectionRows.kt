@@ -71,7 +71,7 @@ private val Peek = 26.dp
 
 private const val VISIBLE_AHEAD = 3
 
-private sealed interface Face {
+sealed interface Face {
     data class App(val app: AppCard) : Face
     data object Live : Face
     data class Video(val tile: Tile) : Face
@@ -180,7 +180,7 @@ private fun Header(title: String, labels: @Composable RowScope.() -> Unit) = Row
  * Leaving and coming back starts again from the first card.
  */
 @Composable
-private fun CardRow(
+fun CardRow(
     lead: List<Face>,
     rows: List<TileRow>,
     onOpenLive: () -> Unit,
@@ -318,6 +318,15 @@ private fun BoxScope.TileFace(tile: Tile) {
         AsyncImage(tile.artwork, tile.title, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     } else {
         AsyncImage(tile.artwork, tile.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    }
+    tile.badge?.let {
+        Text(
+            it,
+            Modifier.padding(10.dp).background(Palette.Background.copy(alpha = 0.8f), RoundedCornerShape(6.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+            color = Color.White,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium,
+        )
     }
     // Apps put the title in their own artwork. TMDB's pictures have none, so add it.
     if (tile.titleOnCard) {

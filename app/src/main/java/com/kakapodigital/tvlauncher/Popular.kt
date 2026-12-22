@@ -28,9 +28,9 @@ data class Pick(
 )
 
 /** A streaming service, with its TMDB provider id. [minVotes] is lower where the catalogue is local. */
-private class Service(val packageName: String, val providerId: Int, val minVotes: Int)
+internal class Service(val packageName: String, val providerId: Int, val minVotes: Int)
 
-private val SERVICES = listOf(
+internal val SERVICES = listOf(
     Service("com.netflix.ninja", 8, 200),
     Service("com.disney.disneyplus", 337, 200),
     Service("com.wbd.stream", 1899, 200),
@@ -38,7 +38,7 @@ private val SERVICES = listOf(
     Service("com.mediaworks.android.tv", 440, 30),
 )
 
-private const val REGION = "NZ"
+internal const val REGION = "NZ"
 private const val ROW_SIZE = 20
 
 /** Pages of 20 fetched per service, so that each genre has something in it. */
@@ -112,24 +112,27 @@ fun Pick.link(): String? = when (packageName) {
 }
 
 fun parsePicks(response: String, packageName: String, isFilm: Boolean): List<Pick> =
-    JSONObject(response).getJSONArray("results").objects().filterNot { it.isNull("backdrop_path") }.map {
-        Pick(
-            tmdbId = it.getInt("id"),
-            isFilm = isFilm,
-            packageName = packageName,
-            title = it.getString(if (isFilm) "title" else "name"),
-            year = it.optString(if (isFilm) "release_date" else "first_air_date").take(4),
-            rating = it.optDouble("vote_average", 0.0),
-            artwork = "https://image.tmdb.org/t/p/w780" + it.getString("backdrop_path"),
-            genres = it.optJSONArray("genre_ids")?.ints().orEmpty(),
-        )
-    }
+    JSONObject(response).getJSONArray("results").objects()
+        .map { it.toPick(packageName, isFilm) }
+        .filter { it.artwork.isNotEmpty() }
 
-private fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
+/** Reads one TMDB title. The artwork is empty if it has none. */
+internal fun JSONObject.toPick(packageName: String, isFilm: Boolean) = Pick(
+    tmdbId = getInt("id"),
+    isFilm = isFilm,
+    packageName = packageName,
+    title = getString(if (isFilm) "title" else "name"),
+    year = optString(if (isFilm) "release_date" else "first_air_date").take(4),
+    rating = optDouble("vote_average", 0.0),
+    artwork = if (isNull("backdrop_path")) "" else "https://image.tmdb.org/t/p/w780" + getString("backdrop_path"),
+    genres = optJSONArray("genre_ids")?.ints().orEmpty(),
+)
+
+internal fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
 
 private fun JSONArray.ints(): List<Int> = List(length()) { getInt(it) }
 
-private fun encode(text: String): String = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
+internal fun encode(text: String): String = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
 /** Popular titles on our services, from TMDB. Fetched once a day and kept on disk in between. */
 object Popular {
@@ -162,20 +165,21 @@ object Popular {
     }
 
     private fun discover(service: Service, isFilm: Boolean, page: Int): List<Pick> {
-        val url = "https://api.themoviedb.org/3/discover/${if (isFilm) "movie" else "tv"}" +
+        val path = "/discover/${if (isFilm) "movie" else "tv"}" +
             "?watch_region=$REGION&with_watch_providers=${service.providerId}" +
             // Included with the service or free. Leaves out anything to rent or buy.
             "&with_watch_monetization_types=flatrate%7Cfree%7Cads" +
             "&vote_average.gte=6.5&vote_count.gte=${service.minVotes}" +
             "&without_genres=$NEWS_AND_TALK&sort_by=popularity.desc&language=en-NZ&page=$page"
-        return parsePicks(get(url, "Bearer ${BuildConfig.TMDB_TOKEN}"), service.packageName, isFilm)
+        return parsePicks(tmdb(path), service.packageName, isFilm)
     }
 
     /** TMDB doesn't know Netflix's own ids, but Wikidata lists many of them against TMDB's. */
-    private fun withNetflixIds(picks: List<Pick>): List<Pick> {
+    fun withNetflixIds(picks: List<Pick>): List<Pick> {
         val ids = runCatching {
             listOf(true to "P4947", false to "P4983").flatMap { (isFilm, tmdbProperty) ->
                 val wanted = picks.filter { it.isFilm == isFilm && it.packageName == "com.netflix.ninja" }
+                if (wanted.isEmpty()) return@flatMap emptyList()
                 val query = "SELECT ?t ?n WHERE { VALUES ?t {${wanted.joinToString(" ") { "\"${it.tmdbId}\"" }}} " +
                     "?f wdt:$tmdbProperty ?t; wdt:P1874 ?n. }"
                 JSONObject(get("https://query.wikidata.org/sparql?format=json&query=${encode(query)}"))
@@ -185,6 +189,8 @@ object Popular {
         }.onFailure { Log.w("Popular", "Couldn't look up Netflix ids", it) }.getOrDefault(emptyMap())
         return picks.map { it.copy(netflixId = ids[it.isFilm to it.tmdbId].takeIf { _ -> it.packageName == "com.netflix.ninja" }) }
     }
+
+    fun tmdb(path: String): String = get("https://api.themoviedb.org/3$path", "Bearer ${BuildConfig.TMDB_TOKEN}")
 
     private fun get(url: String, authorization: String? = null): String {
         val connection = URL(url).openConnection() as HttpURLConnection

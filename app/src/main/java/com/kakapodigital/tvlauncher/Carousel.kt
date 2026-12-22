@@ -73,6 +73,13 @@ fun Modifier.swapsWithRemote(active: () -> Boolean, onSwap: (Int) -> Boolean) = 
     event.nativeKeyEvent.repeatCount > 0 || onSwap(direction)
 }
 
+/** A fresh press of up. Holding it, to scroll back up the page, stops here and doesn't count. */
+fun Modifier.onUp(action: () -> Unit) = onPreviewKeyEvent { event ->
+    if (event.key != Key.DirectionUp || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+    if (event.nativeKeyEvent.repeatCount == 0) action()
+    true
+}
+
 /**
  * A card that [place] moves, scales and dims.
  *
