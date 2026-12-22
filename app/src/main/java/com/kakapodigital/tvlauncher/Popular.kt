@@ -23,6 +23,7 @@ data class Pick(
     val year: String,
     val rating: Double,
     val artwork: String,
+    val genres: List<Int> = emptyList(),
     val netflixId: String? = null,
 )
 
@@ -39,18 +40,60 @@ private val SERVICES = listOf(
 
 private const val REGION = "NZ"
 private const val ROW_SIZE = 20
+
+/** Pages of 20 fetched per service, so that each genre has something in it. */
+private const val PAGES = 3
+
+/** The unfiltered row only mixes this many of each service's most popular. */
+private const val TOP = 20
+
+/** A genre with fewer titles than this isn't worth offering. */
+private const val MIN_IN_GENRE = 4
+
+/** Goes up when the saved format changes, so an old file is ignored. */
+private const val CACHE_VERSION = 2
+
+/** TMDB's genre ids. Films and shows share some and not others. */
+private val GENRES = listOf(
+    "Action" to setOf(28, 10759),
+    "Adventure" to setOf(12),
+    "Animation" to setOf(16),
+    "Comedy" to setOf(35),
+    "Crime" to setOf(80),
+    "Documentary" to setOf(99),
+    "Drama" to setOf(18),
+    "Family" to setOf(10751),
+    "Fantasy" to setOf(14),
+    "Horror" to setOf(27),
+    "Mystery" to setOf(9648),
+    "Reality" to setOf(10764),
+    "Romance" to setOf(10749),
+    "Sci-fi" to setOf(878, 10765),
+    "Thriller" to setOf(53),
+)
 private const val NEWS_AND_TALK = "10763,10767"
 
 /** One pick from each service in turn, in an order that changes daily. */
-fun mixForToday(picks: List<Pick>, isFilm: Boolean, today: LocalDate): List<Pick> {
+fun mixForToday(picks: List<Pick>, today: LocalDate): List<Pick> {
     val random = Random(today.toEpochDay())
-    val queues = picks.filter { it.isFilm == isFilm }.groupBy { it.packageName }.values
+    val queues = picks.groupBy { it.packageName }.values
         .map { it.shuffled(random).toMutableList() }.shuffled(random)
     return buildList {
         while (size < ROW_SIZE && queues.any { it.isNotEmpty() }) {
             for (queue in queues) if (size < ROW_SIZE) queue.removeFirstOrNull()?.let(::add)
         }
     }
+}
+
+/** The rows to choose between: everything first, then each genre with enough in it. */
+fun picksByGenre(picks: List<Pick>, isFilm: Boolean, today: LocalDate): List<Pair<String, List<Pick>>> {
+    val ofKind = picks.filter { it.isFilm == isFilm }
+    if (ofKind.isEmpty()) return emptyList()
+    val top = ofKind.groupBy { it.packageName }.values.flatMap { it.take(TOP) }
+    return listOf("All" to mixForToday(top, today)) + GENRES
+        .map { (name, ids) -> name to ofKind.filter { pick -> pick.genres.any { it in ids } } }
+        .filter { (_, found) -> found.size >= MIN_IN_GENRE }
+        .map { (name, found) -> name to mixForToday(found, today) }
 }
 
 /**
@@ -74,10 +117,13 @@ fun parsePicks(response: String, packageName: String, isFilm: Boolean): List<Pic
             year = it.optString(if (isFilm) "release_date" else "first_air_date").take(4),
             rating = it.optDouble("vote_average", 0.0),
             artwork = "https://image.tmdb.org/t/p/w780" + it.getString("backdrop_path"),
+            genres = it.optJSONArray("genre_ids")?.ints().orEmpty(),
         )
     }
 
 private fun JSONArray.objects(): List<JSONObject> = List(length()) { getJSONObject(it) }
+
+private fun JSONArray.ints(): List<Int> = List(length()) { getInt(it) }
 
 private fun encode(text: String): String = URLEncoder.encode(text, "UTF-8").replace("+", "%20")
 
@@ -102,7 +148,7 @@ object Popular {
         val pool = Executors.newFixedThreadPool(4)
         try {
             val picks = SERVICES.flatMap { service -> listOf(true, false).map { service to it } }
-                .map { (service, isFilm) -> pool.submit(Callable { discover(service, isFilm) }) }
+                .flatMap { (service, isFilm) -> (1..PAGES).map { page -> pool.submit(Callable { discover(service, isFilm, page) }) } }
                 .flatMap { it.get() }
                 .distinctBy { it.isFilm to it.tmdbId }
             return withNetflixIds(picks)
@@ -111,13 +157,13 @@ object Popular {
         }
     }
 
-    private fun discover(service: Service, isFilm: Boolean): List<Pick> {
+    private fun discover(service: Service, isFilm: Boolean, page: Int): List<Pick> {
         val url = "https://api.themoviedb.org/3/discover/${if (isFilm) "movie" else "tv"}" +
             "?watch_region=$REGION&with_watch_providers=${service.providerId}" +
             // Included with the service or free. Leaves out anything to rent or buy.
             "&with_watch_monetization_types=flatrate%7Cfree%7Cads" +
             "&vote_average.gte=6.5&vote_count.gte=${service.minVotes}" +
-            "&without_genres=$NEWS_AND_TALK&sort_by=popularity.desc&language=en-NZ"
+            "&without_genres=$NEWS_AND_TALK&sort_by=popularity.desc&language=en-NZ&page=$page"
         return parsePicks(get(url, "Bearer ${BuildConfig.TMDB_TOKEN}"), service.packageName, isFilm)
     }
 
@@ -152,11 +198,12 @@ object Popular {
 
     private fun readCache(context: Context): Pair<String, List<Pick>>? = runCatching {
         val saved = JSONObject(cacheFile(context).readText())
+        check(saved.getInt("version") == CACHE_VERSION)
         saved.getString("day") to saved.getJSONArray("picks").objects().map {
             Pick(
                 it.getInt("id"), it.getBoolean("film"), it.getString("app"), it.getString("title"),
                 it.getString("year"), it.getDouble("rating"), it.getString("art"),
-                it.optString("netflix").ifEmpty { null },
+                it.getJSONArray("genres").ints(), it.optString("netflix").ifEmpty { null },
             )
         }
     }.getOrNull()
@@ -164,8 +211,9 @@ object Popular {
     private fun writeCache(context: Context, day: String, picks: List<Pick>) {
         val saved = picks.map {
             JSONObject().put("id", it.tmdbId).put("film", it.isFilm).put("app", it.packageName).put("title", it.title)
-                .put("year", it.year).put("rating", it.rating).put("art", it.artwork).put("netflix", it.netflixId.orEmpty())
+                .put("year", it.year).put("rating", it.rating).put("art", it.artwork)
+                .put("genres", JSONArray(it.genres)).put("netflix", it.netflixId.orEmpty())
         }
-        cacheFile(context).writeText(JSONObject().put("day", day).put("picks", JSONArray(saved)).toString())
+        cacheFile(context).writeText(JSONObject().put("version", CACHE_VERSION).put("day", day).put("picks", JSONArray(saved)).toString())
     }
 }

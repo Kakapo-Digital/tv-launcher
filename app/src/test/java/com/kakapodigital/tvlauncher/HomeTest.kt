@@ -28,4 +28,11 @@ class HomeTest {
         )
         assertEquals(listOf("a", "b"), picked.getValue(YOUTUBE_PACKAGE).map { it.title })
     }
+
+    @Test fun youtubeStartsOnSuggestedAndTheRestOnKeepWatching() {
+        val tile = listOf(Tile("app", "Title", null, null, "https://a.nz/1"))
+        assertEquals(listOf("Suggested", "Keep watching"), appRows(YOUTUBE_PACKAGE, tile, tile).map { it.label })
+        assertEquals(listOf("Keep watching", "Suggested"), appRows(TVNZ_PACKAGE, tile, tile).map { it.label })
+        assertEquals(listOf("Suggested"), appRows(TVNZ_PACKAGE, emptyList(), tile).map { it.label })
+    }
 }

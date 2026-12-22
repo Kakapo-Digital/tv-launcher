@@ -13,15 +13,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val MAX_POPULAR = 12
+private const val MAX_POPULAR = 20
 
 /** One card in the top carousel. A null [video] is the live TV card. */
 data class HeroCard(val video: WatchNextItem?, val appName: String)
 
-/** A row of the home screen. The app's own card leads it, unless it mixes several apps. */
-data class Section(val key: String, val title: String, val note: String?, val app: AppCard?, val tiles: List<Tile>)
+data class TileRow(val label: String, val tiles: List<Tile>)
 
-data class Home(val hero: List<HeroCard>, val sections: List<Section>, val needsPermission: Boolean, val usesTmdb: Boolean)
+/** An app and its videos. Up and down swaps between [rows] once you're in among the videos. */
+data class AppSection(val app: AppCard, val rows: List<TileRow>)
+
+/** Suggestions from every service, with one row for each genre. */
+data class GenreSection(val title: String, val genres: List<TileRow>)
+
+/** The rows an app offers, best first. YouTube is for finding something new, the rest for carrying on. */
+fun appRows(packageName: String, keepWatching: List<Tile>, suggested: List<Tile>): List<TileRow> {
+    val rows = listOf(TileRow("Keep watching", keepWatching), TileRow("Suggested", suggested))
+    return (if (packageName == YOUTUBE_PACKAGE) rows.reversed() else rows).filter { it.tiles.isNotEmpty() }
+}
+
+data class Home(
+    val hero: List<HeroCard>,
+    val apps: List<AppSection>,
+    val suggested: List<GenreSection>,
+    val needsPermission: Boolean,
+)
 
 /**
  * Live TV opens the carousel at live TV times. Otherwise it goes last, and since the carousel
@@ -64,24 +80,17 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
         return Home(
             hero = heroCards(watching, isLiveTvTime(LocalDateTime.now()), ::appName),
-            sections = apps.map { app ->
-                val inProgress = watching.filter { it.packageName == app.packageName }.map { it.toTile() }
+            apps = apps.map { app ->
                 // An app's own suggestions know the viewer, so they beat what's merely popular.
-                val own = suggested[app.packageName].orEmpty()
-                val suggestions = own.ifEmpty { picks.filter { it.packageName == app.packageName }.take(MAX_POPULAR).map { it.toTile() } }
-                val note = when {
-                    own.isNotEmpty() -> "Suggested"
-                    inProgress.isNotEmpty() && suggestions.isNotEmpty() -> "Keep watching, then popular"
-                    inProgress.isNotEmpty() -> "Keep watching"
-                    suggestions.isNotEmpty() -> "Popular"
-                    else -> null
-                }
-                Section(app.packageName, app.name, note, app, if (own.isNotEmpty()) own else inProgress + suggestions)
-            } + listOf("Suggested movies" to true, "Suggested TV shows" to false).map { (title, isFilm) ->
-                Section(title, title, "On your services", null, mixForToday(picks, isFilm, LocalDate.now()).map { it.toTile() })
-            }.filter { it.tiles.isNotEmpty() },
+                val suggestions = suggested[app.packageName].orEmpty()
+                    .ifEmpty { picks.filter { it.packageName == app.packageName }.take(MAX_POPULAR).map { it.toTile() } }
+                val inProgress = watching.filter { it.packageName == app.packageName }.map { it.toTile() }
+                AppSection(app, appRows(app.packageName, inProgress, suggestions))
+            },
+            suggested = listOf("Suggested movies" to true, "Suggested TV shows" to false).map { (title, isFilm) ->
+                GenreSection(title, picksByGenre(picks, isFilm, LocalDate.now()).map { (genre, found) -> TileRow(genre, found.map { it.toTile() }) })
+            }.filter { it.genres.isNotEmpty() },
             needsPermission = !canReadListings,
-            usesTmdb = picks.isNotEmpty(),
         )
     }
 

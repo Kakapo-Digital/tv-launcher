@@ -4,8 +4,8 @@ A clean, ad-free home screen for Google TV and Android TV, built with Jetpack Co
 
 - **Jump back in:** a looping carousel of what you're partway through, across the apps that publish to Android TV's shared Watch Next list. Films watched to the credits are left out.
 - **Live TV:** a card that opens TVNZ 1 live, and moves to the front of the carousel at live TV times.
-- **A section per app:** opens the app, or one of the videos it suggests. Apps that don't share suggestions show what you're partway through, then what's popular on that service.
-- **Suggested movies and TV shows:** a daily mix of well-rated titles included with your services. Never rentals or purchases.
+- **A section per app:** the app first, then its videos. In among the videos, up and down swaps between what you're partway through and suggestions. Apps that don't share suggestions show what's popular on that service.
+- **Suggested movies and TV shows:** a daily mix of well-rated titles included with your services, with a genre picker. Never rentals or purchases.
 
 It runs as a normal app for now, and doesn't register as a home screen.
 

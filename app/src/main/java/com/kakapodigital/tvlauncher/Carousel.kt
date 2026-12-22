@@ -60,6 +60,21 @@ fun Modifier.turnsWithRemote(onStep: (Int) -> Unit) = onPreviewKeyEvent { event 
 }
 
 /**
+ * While [enabled], up and down swap rows instead of moving focus. One press is one swap: holding
+ * the button does nothing more.
+ */
+fun Modifier.swapsWithRemote(enabled: () -> Boolean, onSwap: (Int) -> Unit) = onPreviewKeyEvent { event ->
+    val direction = when (event.key) {
+        Key.DirectionUp -> -1
+        Key.DirectionDown -> 1
+        else -> 0
+    }
+    if (direction == 0 || !enabled()) return@onPreviewKeyEvent false
+    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) onSwap(direction)
+    true
+}
+
+/**
  * A card that [place] moves, scales and dims.
  *
  * The card is drawn once into a texture, and from then on only the texture moves. Redrawing rounded

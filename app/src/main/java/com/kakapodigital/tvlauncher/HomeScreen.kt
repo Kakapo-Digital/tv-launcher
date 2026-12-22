@@ -67,10 +67,9 @@ fun HomeScreen(
                         }
                     }
                 }
-                items(home.sections, key = { it.key }) { section ->
-                    SectionCarousel(section, openLive, onOpenLink, onOpenApp)
-                }
-                if (home.usesTmdb) {
+                items(home.apps, key = { it.app.packageName }) { AppRow(it, openLive, onOpenLink, onOpenApp) }
+                items(home.suggested, key = { it.title }) { GenreRow(it, onOpenLink) }
+                if (home.suggested.isNotEmpty()) {
                     item(key = "credit") {
                         // TMDB and JustWatch both ask to be credited where their data is used.
                         OneLine(
