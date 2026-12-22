@@ -69,7 +69,7 @@ object Apps {
         return (intent != null && start(context, intent)) || open(context, packageName)
     }
 
-    private fun start(context: Context, intent: Intent): Boolean =
+    fun start(context: Context, intent: Intent): Boolean =
         runCatching { context.startActivity(intent) }
             .onFailure { Log.w("Apps", "Couldn't open $intent", it) }
             .isSuccess

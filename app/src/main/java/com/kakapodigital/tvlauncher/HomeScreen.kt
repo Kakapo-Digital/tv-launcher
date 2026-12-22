@@ -1,6 +1,11 @@
 package com.kakapodigital.tvlauncher
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,19 +13,25 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,11 +58,28 @@ fun HomeScreen(
     onOpenLink: (packageName: String, link: String) -> Unit,
     onOpenVideo: (Tile) -> Unit,
     onOpenApp: (packageName: String) -> Unit,
+    onOpenSettings: (Shortcut) -> Unit,
 ) {
     val openLive = { onOpenLink(TVNZ_PACKAGE, TVNZ_1_LIVE) }
+    // None of this is saved, so a restarted launcher always opens at the top.
+    val list = remember { LazyListState() }
     val heroState = remember { CarouselState() }
     val heroFocus = remember { FocusRequester() }
-    var searching by rememberSaveable { mutableStateOf(false) }
+    val searchFocus = remember { FocusRequester() }
+    val settingsFocus = remember { FocusRequester() }
+    var searching by remember { mutableStateOf(false) }
+    var heroFocused by remember { mutableStateOf(false) }
+    // Stays set while a settings screen is open, so coming back finds the row still there.
+    var aboveHero by remember { mutableStateOf(false) }
+    // Going up by one takes the page back to the top.
+    var topTrips by remember { mutableIntStateOf(0) }
+    fun goToTop() {
+        searching = false
+        model.search("")
+        heroState.index = 0
+        topTrips++
+    }
+    WhenTvSleeps(::goToTop)
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Palette.Accent, background = Palette.Background)) {
         // The window itself draws the background, so it is only painted once per frame.
@@ -65,17 +93,50 @@ fun HomeScreen(
                 SearchScreen(model.searchResults, model.searchedServices(), model::search, onOpenVideo)
                 return@Box
             }
-            LaunchedEffect(Unit) { heroFocus.requestFocus() }
+            LaunchedEffect(topTrips) {
+                list.scrollToItem(0)
+                heroFocus.requestFocus()
+            }
+            // One press from anywhere. From the top carousel, back leaves as usual.
+            BackHandler(!heroFocused) { goToTop() }
 
             LazyColumn(
                 Modifier.fillMaxSize(),
+                state = list,
                 contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item(key = "hero") {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (Search.available) OneLine("↑  Search", Palette.Muted)
-                        HeroCarousel(home.hero, heroState, Modifier.focusRequester(heroFocus).onUp { searching = Search.available }) { card ->
+                        Column(
+                            Modifier.onFocusChanged { if (it.hasFocus) aboveHero = true },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            // Slides in above search on the way up. Without search it's always there.
+                            AnimatedVisibility(aboveHero || !Search.available) {
+                                Box(Modifier.padding(bottom = 8.dp)) {
+                                    SettingsRow(settingsFocus, if (Search.available) searchFocus else heroFocus, onOpenSettings)
+                                }
+                            }
+                            if (Search.available) {
+                                Pill(
+                                    "Search",
+                                    Modifier.focusRequester(searchFocus).onUp { settingsFocus.requestFocus() }
+                                        .focusProperties { down = heroFocus },
+                                ) { searching = true }
+                            }
+                        }
+                        HeroCarousel(
+                            home.hero,
+                            heroState,
+                            Modifier
+                                .focusRequester(heroFocus)
+                                .onFocusChanged {
+                                    heroFocused = it.isFocused
+                                    if (it.isFocused) aboveHero = false
+                                }
+                                .onUp { (if (Search.available) searchFocus else settingsFocus).requestFocus() },
+                        ) { card ->
                             if (card.video == null) openLive() else onOpenLink(card.video.packageName, card.video.link.orEmpty())
                         }
                     }
@@ -101,6 +162,20 @@ fun HomeScreen(
                 }
             }
         }
+    }
+}
+
+/** Turning the TV off counts as finishing, so it comes back on at the top. */
+@Composable
+private fun WhenTvSleeps(action: () -> Unit) {
+    val context = LocalContext.current
+    val latest by rememberUpdatedState(action)
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = latest()
+        }
+        context.registerReceiver(receiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        onDispose { context.unregisterReceiver(receiver) }
     }
 }
 

@@ -3,10 +3,13 @@
 A clean, ad-free home screen for Google TV and Android TV, built with Jetpack Compose for TV.
 
 - **Jump back in:** a looping carousel of what you're partway through, across the apps that publish to Android TV's shared Watch Next list. Films watched to the credits are left out.
-- **Search:** press up from the top carousel to find a movie or TV show across all your services at once, and see which ones have it.
+- **Search:** press up from the top carousel, then OK, to find a movie or TV show across all your services at once, and see which ones have it.
+- **Settings:** press up again from search for shortcuts to the screensaver and the TV's own settings. Edit chooses which ones show.
 - **Live TV:** a card that opens TVNZ 1 live, and moves to the front of the carousel at live TV times.
 - **A section per app:** the app first, then its videos. In among the videos, up and down goes through its rows (what you're partway through, then suggestions) before moving on to the next app. Apps that don't share suggestions get a row of popular TV shows and a row of popular movies on that service.
 - **Suggested movies and TV shows:** a daily mix of well-rated titles included with your services, with a genre picker. Never rentals or purchases.
+
+Back returns to the top from anywhere, and it always starts there after the TV has been off.
 
 It runs as a normal app for now, and doesn't register as a home screen.
 

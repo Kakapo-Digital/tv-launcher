@@ -1,6 +1,5 @@
 package com.kakapodigital.tvlauncher
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -80,7 +79,7 @@ sealed interface Face {
 /**
  * An app's section, laid out like a table: the app itself, then its rows of videos. TVNZ's live
  * card counts as part of the app. From the app, up and down go to the next section. In among the
- * videos they go through the rows first, and back returns to the app.
+ * videos they go through the rows first.
  */
 @Composable
 fun AppRow(section: AppSection, onOpenLive: () -> Unit, onOpenVideo: (Tile) -> Unit, onOpenApp: (String) -> Unit) {
@@ -215,7 +214,6 @@ fun CardRow(
         }
     }
     FollowSelection(state)
-    BackHandler(focused && state.index > 0) { state.index = 0 }
 
     val selected = faces[state.index.coerceAtMost(faces.lastIndex)]
     Column(

@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
                 onOpenLink = { packageName, link -> report(Apps.openLink(this, packageName, link)) },
                 onOpenVideo = ::openVideo,
                 onOpenApp = { report(Apps.open(this, it)) },
+                onOpenSettings = { report(Apps.start(this, it.intent)) },
             )
         }
     }
