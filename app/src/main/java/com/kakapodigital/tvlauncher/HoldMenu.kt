@@ -67,7 +67,7 @@ fun holdMenu(face: Face, appName: String?, buttons: List<QuickButton>, change: (
 
     if (face is Face.App) {
         val more = READY_MADE.filter { ready -> ready.tile.packageName == face.app.packageName && buttons.none { it.id == ready.id } }
-        val detail = if (more.isEmpty()) "Hold OK on a movie or show to pin it here." else "Add a button beside the app."
+        val detail = if (more.isEmpty()) "Hold the middle button on a movie or show to pin it here." else "Add a button beside the app."
         return menu(face.app.name, detail, *more.map { MenuOption("Add ${it.tile.title}") { change(buttons + it.copy(onTop = false)) } }.toTypedArray())
     }
 

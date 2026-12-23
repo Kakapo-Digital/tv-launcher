@@ -349,7 +349,7 @@ fun BoxScope.TileFace(tile: Tile) {
 private fun Caption(selected: Face, modifier: Modifier) {
     val (title, detail) = when (selected) {
         is Face.App -> "Open ${selected.app.name}" to
-            "Hold OK to add live channels".takeIf { READY_MADE.any { it.tile.packageName == selected.app.packageName } }
+            "Hold the middle button to add live channels".takeIf { READY_MADE.any { it.tile.packageName == selected.app.packageName } }
         is Face.Button -> selected.button.tile.title to selected.button.tile.detail
         is Face.Video -> selected.tile.title to selected.tile.detail
     }
