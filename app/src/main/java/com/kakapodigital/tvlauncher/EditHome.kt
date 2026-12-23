@@ -146,7 +146,7 @@ fun EditHome(onDone: () -> Unit) {
     ) {
         Text("Edit home screen", color = Color.White, style = MaterialTheme.typography.headlineSmall)
         OneLine(
-            if (moving) "Up and down to move it, then press the middle button" else "Press Back when you're finished. Hidden apps are left out of suggestions and search too. To pin a movie or show, hold the middle button on it.",
+            if (moving) "Up and down to move it, then press the middle button" else "Press Back to finish. Hidden apps are left out of suggestions and search too.",
             if (moving) Palette.Accent else Palette.Muted,
         )
         val now = list ?: return@Column
