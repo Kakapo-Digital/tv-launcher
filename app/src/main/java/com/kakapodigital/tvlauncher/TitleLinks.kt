@@ -24,7 +24,10 @@ fun exactLink(page: String, packageName: String): String? {
         "com.wbd.stream" -> find("""hbomax\.com/(?:[a-z]{2}/[a-z]{2}/)?((?:movie|show)/$ID)""")
             ?.let { "https://play.hbomax.com/$it" }
         TVNZ_PACKAGE -> find("""tvnz\.co\.nz/([A-Za-z0-9/_-]+)""")?.let { "https://www.tvnz.co.nz/$it" }
-        else -> null
+        else -> SERVICES.firstOrNull { it.packageName == packageName }?.site?.let { site ->
+            // Untried on a TV. An app that doesn't take its own website's links is just opened instead.
+            find("""((?:[\w-]+\.)*${Regex.escape(site)}/[^\s"'<>&?]+)""")?.let { "https://$it" }
+        }
     }
 }
 
@@ -45,14 +48,14 @@ object TitleLinks {
     private val pages = ConcurrentHashMap<String, String>()
 
     /** The title itself if we can find it, otherwise a search for it, otherwise null for just the app. */
-    suspend fun find(pick: Pick): String? {
+    suspend fun find(pick: Pick, country: String): String? {
         if (pick.packageName == "com.mediaworks.android.tv") return null
         val title = "${if (pick.isFilm) "movie" else "tv"}/${pick.tmdbId}"
-        val page = pages[title] ?: withContext(Dispatchers.IO) {
-            runCatching { Popular.get("https://www.themoviedb.org/$title/watch?locale=$REGION", timeout = 5_000) }
+        val page = pages[country + title] ?: withContext(Dispatchers.IO) {
+            runCatching { Popular.get("https://www.themoviedb.org/$title/watch?locale=$country", timeout = 5_000) }
                 .onFailure { Log.w("TitleLinks", "Couldn't look up $title", it) }
                 .getOrNull()
-        }?.also { pages[title] = it }
+        }?.also { pages[country + title] = it }
         return page?.let { exactLink(it, pick.packageName) } ?: pick.searchLink()
     }
 }

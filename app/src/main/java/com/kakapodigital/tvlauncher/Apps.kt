@@ -40,6 +40,11 @@ fun chosenSections(saved: List<String>?, available: List<String>): List<String> 
 fun sectionsToSave(shown: List<String>, saved: List<String>?, available: List<String>): List<String> =
     shown + (saved ?: APPS).filter { it !in available }
 
+fun withApp(sections: List<String>, packageName: String): List<String> {
+    val lastApp = sections.indexOfLast { it != SUGGESTED_FILMS && it != SUGGESTED_SHOWS }
+    return sections.take(lastApp + 1) + packageName + sections.drop(lastApp + 1)
+}
+
 /** When live TV leads the row: around the 6pm news every day, and all evening on Sundays. */
 fun isLiveTvTime(now: LocalDateTime): Boolean {
     val time = now.toLocalTime()
@@ -70,6 +75,12 @@ object Apps {
     fun save(context: Context, shown: List<String>) {
         val sections = sectionsToSave(shown, saved(context), available(context))
         preferences(context).edit().putString(SECTIONS, sections.joinToString(",")).apply()
+    }
+
+    /** Puts an app on the home screen, after the others but before the suggestions. */
+    fun add(context: Context, packageName: String) {
+        val now = sections(context)
+        if (packageName !in now) save(context, withApp(now, packageName))
     }
 
     private fun saved(context: Context): List<String>? {

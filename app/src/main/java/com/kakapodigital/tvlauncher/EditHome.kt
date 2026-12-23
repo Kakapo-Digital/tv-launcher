@@ -164,7 +164,7 @@ fun EditHome(onDone: () -> Unit) {
                     if (index == now.shown) {
                         Text("Not on the home screen", Modifier.padding(top = 12.dp), color = Palette.Muted, style = MaterialTheme.typography.titleSmall)
                     }
-                    SectionLine(section, selected = index == selected, faded = !isShown) {
+                    PickLine(section.name, section.icon, "★", selected = index == selected, faded = !isShown) {
                         when {
                             index != selected -> {}
                             moving -> Choice("Moving", chosen = true)
@@ -181,8 +181,9 @@ fun EditHome(onDone: () -> Unit) {
     }
 }
 
+/** A row in a list of things to choose between. The [symbol] stands in for a missing [icon]. */
 @Composable
-private fun SectionLine(section: Section, selected: Boolean, faded: Boolean, choices: @Composable () -> Unit) = Row(
+fun PickLine(name: String, icon: Drawable?, symbol: String, selected: Boolean, faded: Boolean, choices: @Composable () -> Unit) = Row(
     Modifier
         .fillMaxWidth()
         .height(52.dp)
@@ -192,19 +193,19 @@ private fun SectionLine(section: Section, selected: Boolean, faded: Boolean, cho
     verticalAlignment = Alignment.CenterVertically,
 ) {
     val dim = if (faded) 0.5f else 1f
-    if (section.icon != null) {
-        AsyncImage(section.icon, null, Modifier.size(32.dp), alpha = dim)
-    } else {
+    if (icon != null) {
+        AsyncImage(icon, null, Modifier.size(32.dp), alpha = dim)
+    } else if (symbol.isNotEmpty()) {
         Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-            Text("★", color = Palette.Accent.copy(alpha = dim), style = MaterialTheme.typography.titleLarge)
+            Text(symbol, color = Palette.Accent.copy(alpha = dim), style = MaterialTheme.typography.titleLarge)
         }
     }
-    OneLine(section.name, if (faded && !selected) Palette.Muted else Color.White, Modifier.weight(1f), FontWeight.Medium)
+    OneLine(name, if (faded && !selected) Palette.Muted else Color.White, Modifier.weight(1f), FontWeight.Medium)
     choices()
 }
 
 @Composable
-private fun Choice(text: String, chosen: Boolean) = Text(
+fun Choice(text: String, chosen: Boolean) = Text(
     text,
     Modifier
         .background(if (chosen) Color.White else Color.White.copy(alpha = 0.12f), RoundedCornerShape(50))

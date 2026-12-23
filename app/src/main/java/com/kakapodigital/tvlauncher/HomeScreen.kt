@@ -58,7 +58,7 @@ fun HomeScreen(
     onAllowWatchNext: () -> Unit,
     onOpenVideo: (Tile) -> Unit,
     onOpenApp: (packageName: String) -> Unit,
-    onOpenSettings: (Shortcut) -> Unit,
+    onStart: (Intent) -> Unit,
 ) {
     // None of this is saved, so a restarted launcher always opens at the top.
     val list = remember { LazyListState() }
@@ -103,6 +103,28 @@ fun HomeScreen(
                     SearchScreen(model.searchResults, model.searchedServices(), model::search, ::hold, onOpenVideo)
                     return@Box
                 }
+                when (model.setup) {
+                    SetupStep.Country -> {
+                        CountryScreen(
+                            model.country,
+                            onBack = { if (model.country == null) model.goToTop() else model.setup = SetupStep.Services },
+                            onChoose = model::chooseCountry,
+                        )
+                        return@Box
+                    }
+                    SetupStep.Services -> {
+                        ServicesScreen(
+                            model.country.orEmpty(),
+                            home,
+                            onChangeCountry = { model.setup = SetupStep.Country },
+                            onTurn = model::turnService,
+                            onStart = onStart,
+                            onDone = model::goToTop,
+                        )
+                        return@Box
+                    }
+                    null -> {}
+                }
                 if (editingHome) {
                     // However it closes, including the Home button.
                     DisposableEffect(Unit) { onDispose { model.reload() } }
@@ -131,7 +153,7 @@ fun HomeScreen(
                                 // Slides in above search on the way up. Without search it's always there.
                                 AnimatedVisibility(aboveHero || !Search.available) {
                                     Box(Modifier.padding(bottom = 8.dp)) {
-                                        SettingsRow(settingsFocus, if (Search.available) searchFocus else heroFocus, onOpenSettings) { editingHome = true }
+                                        SettingsRow(settingsFocus, if (Search.available) searchFocus else heroFocus, { onStart(it.intent) }, { editingHome = true }, { model.setup = SetupStep.Services })
                                     }
                                 }
                                 if (Search.available) {
@@ -139,7 +161,7 @@ fun HomeScreen(
                                         "Search",
                                         Modifier.focusRequester(searchFocus).onUp { settingsFocus.requestFocus() }
                                             .focusProperties { down = heroFocus },
-                                    ) { searching = true }
+                                    ) { if (model.country == null) model.setup = SetupStep.Country else searching = true }
                                 }
                             }
                             HeroCarousel(

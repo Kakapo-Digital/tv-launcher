@@ -2,7 +2,7 @@
 
 A clean, ad-free home screen for Google TV and Android TV, built with Jetpack Compose for TV.
 
-It's set up for New Zealand and tested on one Chromecast with Google TV. Elsewhere, change the region and streaming services first: see [Make it yours](#make-it-yours).
+It asks for your country and streaming services the first time it opens. It's made in New Zealand and tested on one Chromecast with Google TV, so expect rough edges elsewhere, and please report them.
 
 - **Jump back in:** a looping carousel of what you're partway through, across the apps that publish to Android TV's shared Watch Next list. Films watched to the credits are left out.
 - **Search:** press up from the top carousel, then OK, to find a movie or TV show across all your services at once, and see which ones have it.
@@ -10,6 +10,7 @@ It's set up for New Zealand and tested on one Chromecast with Google TV. Elsewhe
 - **Quick buttons:** hold the middle button (OK) on any movie or show, in search too, to pin it beside its app or at the top. A pinned show opens at the episode you're up to, if its app shares that. Hold it on an app to add its live channels. Hold it on a button to move or remove it.
 - **Live TV:** TVNZ 1 is there to start with if TVNZ+ is installed, and leads the top carousel around the 6pm news and on Sunday evenings.
 - **Edit home:** in the settings row, choose which apps and suggestions the home screen has, add any other TV app, and put them all in your order.
+- **Services:** in the settings row, change your country and which streaming services to suggest from and search. Around 30 are supported, mostly in New Zealand, Australia, the UK and the US.
 - **A section per app:** the app first, then its videos. In among the videos, up and down goes through its rows (what you're partway through, then suggestions) before moving on to the next app. Apps that don't share suggestions get a row of popular TV shows and a row of popular movies on that service.
 - **Suggested movies and TV shows:** a daily mix of well-rated titles included with your services, with a genre picker. Never rentals or purchases.
 
@@ -57,11 +58,12 @@ Without one, everything else still works. The token is built into the APK, so do
 - The apps a new install starts with, and live TV times: `Apps.kt`
 - The live channels people can add: `READY_MADE` in `QuickButtons.kt`. Additions for other apps and countries are welcome, as long as you've checked the link opens on a TV
 - Which suggestion rows each app shows: `Suggestions.kt`
-- Streaming services, region and rating cut-offs: `Popular.kt`
+- Streaming services: `SERVICES` in `Services.kt`. Each needs its TMDB provider id and its Android TV app id
+- Rating cut-offs: `Popular.kt`
 
 Machine settings and keys belong in `local.properties`, which git ignores. Never commit them.
 
-Suggestions come from TMDB, with availability from JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB. Links to titles come from TMDB's where-to-watch pages.
+Suggestions come from TMDB, with availability from JustWatch. This product uses the TMDB API but is not endorsed or certified by TMDB. Links to titles come from TMDB's where-to-watch pages. They've only been used on a TV with Netflix, Disney+, HBO Max and TVNZ+, so other services may just open their app.
 
 Not affiliated with any of the services it opens.
 

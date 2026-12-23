@@ -109,20 +109,57 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     fun goToTop() {
+        setup = null
         search("")
         topTrips++
     }
 
     private var canReadListings = false
 
+    /** Where to suggest and search for. Null until it's been chosen. */
+    var country by mutableStateOf<String?>(null)
+        private set
+
+    /** The setup screen that's open, if any. It opens by itself once, the first time. */
+    var setup by mutableStateOf<SetupStep?>(null)
+    private var asked = false
+
+    /** The streaming services that are on. */
+    private var services: List<Service> = emptyList()
+
+    fun chooseCountry(code: String) {
+        val context = getApplication<Application>()
+        val firstTime = country == null
+        Choices.saveCountry(context, code)
+        country = code
+        setup = SetupStep.Services
+        viewModelScope.launch {
+            // Start with every service that's already on the TV.
+            if (firstTime) withContext(Dispatchers.IO) {
+                Choices.available(context, code)?.filter { Apps.card(context, it.packageName) != null }?.forEach { Choices.turnOn(context, it) }
+            }
+            reload()
+        }
+    }
+
+    fun turnService(service: Service, on: Boolean) {
+        if (on) Choices.turnOn(getApplication(), service) else Choices.turnOff(getApplication(), service)
+        reload()
+    }
+
     /** Runs each time the home screen comes back, so it reflects what was just watched. */
     fun refresh(canReadListings: Boolean) {
         this.canReadListings = canReadListings
         viewModelScope.launch {
             // Show what we have straight away, then add today's picks if they need fetching.
-            val saved = withContext(Dispatchers.IO) { Popular.cached(getApplication()) }
+            country = withContext(Dispatchers.IO) { Choices.country(getApplication()) }
+            if (country == null && Search.available && !asked) {
+                asked = true
+                setup = SetupStep.Country
+            }
+            val saved = withContext(Dispatchers.IO) { country?.let { Popular.cached(getApplication(), it) }.orEmpty() }
             home = withContext(Dispatchers.IO) { load(canReadListings, saved) }
-            val today = withContext(Dispatchers.IO) { Popular.load(getApplication()) }
+            val today = withContext(Dispatchers.IO) { country?.let { Popular.load(getApplication(), it, services) }.orEmpty() }
             if (today != saved) home = withContext(Dispatchers.IO) { load(canReadListings, today) }
         }
     }
@@ -152,7 +189,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             delay(350)
             if (searchResults !is SearchResults.Found) searchResults = SearchResults.Searching
             try {
-                val picks = Search.find(query, apps.map { it.packageName }.toSet())
+                val picks = Search.find(query, country.orEmpty(), services.map { it.packageName }.toSet())
                 searchResults = SearchResults.Found(query, picks.map { it.toResult() })
             } catch (e: IOException) {
                 Log.w("Home", "Couldn't search", e)
@@ -165,7 +202,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The services search covers, for its opening message. */
-    fun searchedServices(): String = apps.filter { app -> SERVICES.any { it.packageName == app.packageName } }
+    fun searchedServices(): String = apps.filter { app -> services.any { it.packageName == app.packageName } }
         .map { it.name }
         .let { if (it.size < 2) it.joinToString() else it.dropLast(1).joinToString() + " or " + it.last() }
 
@@ -184,6 +221,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             sections = chosen
         }
 
+        services = Choices.active(context, chosen)
+
         val watching = if (canReadListings) attempt { WatchNext.read(context).jumpBackIn() }.orEmpty() else emptyList()
         val suggested = if (canReadListings) attempt { Suggestions.read(context) }.orEmpty() else emptyMap()
 
@@ -191,7 +230,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val buttons = allButtons.filter { button -> apps.any { it.packageName == button.tile.packageName } }.map { it.upToDate(watching) }
 
         val started = watching.map { it.headline.lowercase() }.toSet()
-        val picks = playable(popular, apps.map { it.packageName }.toSet()).filter { it.title.lowercase() !in started }
+        val picks = playable(popular, services.map { it.packageName }.toSet()).filter { it.title.lowercase() !in started }
 
         return Home(
             hero = heroCards(watching, buttons, { it.leadsAt(LocalDateTime.now()) }, ::appName),

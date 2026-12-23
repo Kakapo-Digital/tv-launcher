@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
                 onAllowWatchNext = { askPermission.launch(READ_TV_LISTINGS) },
                 onOpenVideo = ::openVideo,
                 onOpenApp = { report(Apps.open(this, it)) },
-                onOpenSettings = { report(Apps.start(this, it.intent)) },
+                onStart = { report(Apps.start(this, it)) },
             )
         }
     }
@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
         // The lookup takes about a second, so show that the press was noticed.
         Toast.makeText(this, "Opening ${tile.title}…", Toast.LENGTH_SHORT).show()
         opening = lifecycleScope.launch {
-            val link = TitleLinks.find(pick).orEmpty()
+            val link = TitleLinks.find(pick, model.country.orEmpty()).orEmpty()
             // Not if they've gone somewhere else in the meantime.
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) report(Apps.openLink(this@MainActivity, tile.packageName, link))
         }

@@ -18,8 +18,9 @@ class SearchTest {
     @Test fun findsOurServicesInNewZealandWithoutRentals() {
         val response = """{"results":{
             "US":{"flatrate":[{"provider_id":337}]},
-            "NZ":{"flatrate":[{"provider_id":1899},{"provider_id":119}],"ads":[{"provider_id":440}],"rent":[{"provider_id":8}]}}}"""
-        assertEquals(listOf("com.wbd.stream", "com.mediaworks.android.tv"), parseServices(response))
-        assertEquals(emptyList<String>(), parseServices("""{"results":{}}"""))
+            "NZ":{"flatrate":[{"provider_id":1899},{"provider_id":99999}],"ads":[{"provider_id":440}],"rent":[{"provider_id":8}]}}}"""
+        assertEquals(listOf("com.wbd.stream", "com.mediaworks.android.tv"), parseServices(response, "NZ"))
+        assertEquals(emptyList<String>(), parseServices("""{"results":{}}""", "NZ"))
+        assertEquals(emptyList<String>(), parseServices(response, "AU"))
     }
 }

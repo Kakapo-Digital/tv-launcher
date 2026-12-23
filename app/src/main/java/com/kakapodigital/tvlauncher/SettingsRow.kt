@@ -38,7 +38,7 @@ import androidx.tv.material3.Text
  * it. Edit home screen is always there. [entry] is where focus arrives, and [below] is where down goes.
  */
 @Composable
-fun SettingsRow(entry: FocusRequester, below: FocusRequester, onOpen: (Shortcut) -> Unit, onEditHome: () -> Unit) {
+fun SettingsRow(entry: FocusRequester, below: FocusRequester, onOpen: (Shortcut) -> Unit, onEditHome: () -> Unit, onServices: () -> Unit) {
     val context = LocalContext.current
     val available = remember { Shortcuts.available(context) }
     var shown by remember { mutableStateOf(Shortcuts.shown(context)) }
@@ -80,6 +80,10 @@ fun SettingsRow(entry: FocusRequester, below: FocusRequester, onOpen: (Shortcut)
             if (!editing) {
                 key("home") {
                     Pill("Edit home", down.then(if (visible.isEmpty()) Modifier.focusRequester(entry) else Modifier), faded = true, onClick = onEditHome)
+                }
+                // It's only about suggestions and search, which need a TMDB token.
+                if (Search.available) {
+                    key("services") { Pill("Services", down, faded = true, onClick = onServices) }
                 }
             }
             key("edit") {

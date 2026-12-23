@@ -26,18 +26,6 @@ data class Pick(
     val genres: List<Int> = emptyList(),
 )
 
-/** A streaming service, with its TMDB provider id. [minVotes] is lower where the catalogue is local. */
-internal class Service(val packageName: String, val providerId: Int, val minVotes: Int)
-
-internal val SERVICES = listOf(
-    Service("com.netflix.ninja", 8, 200),
-    Service("com.disney.disneyplus", 337, 200),
-    Service("com.wbd.stream", 1899, 200),
-    Service(TVNZ_PACKAGE, 395, 30),
-    Service("com.mediaworks.android.tv", 440, 30),
-)
-
-internal const val REGION = "NZ"
 private const val ROW_SIZE = 20
 
 /** Pages of 20 fetched per service, so that each genre has something in it. */
@@ -73,11 +61,11 @@ private val GENRES = listOf(
 private const val NEWS_AND_TALK = "10763,10767"
 
 /**
- * Only what the installed apps can play, each title once. Repeats are dropped after the missing apps
- * are, so a title on two services isn't lost when only the second is installed.
+ * Only what's on these services, each title once. Repeats are dropped after the other services are,
+ * so a title on two services isn't lost when only the second is wanted.
  */
-fun playable(picks: List<Pick>, installed: Set<String>): List<Pick> =
-    picks.filter { it.packageName in installed }.distinctBy { it.isFilm to it.tmdbId }
+fun playable(picks: List<Pick>, services: Set<String>): List<Pick> =
+    picks.filter { it.packageName in services }.distinctBy { it.isFilm to it.tmdbId }
 
 /** One pick from each service in turn, in an order that changes daily. */
 fun mixForToday(picks: List<Pick>, today: LocalDate): List<Pick> {
@@ -140,33 +128,39 @@ internal fun encode(text: String): String = URLEncoder.encode(text, "UTF-8").rep
 object Popular {
     private fun cacheFile(context: Context) = File(context.filesDir, "popular.json")
 
-    fun cached(context: Context): List<Pick> = readCache(context)?.second.orEmpty()
+    fun hasCache(context: Context): Boolean = cacheFile(context).exists()
 
-    /** Today's picks, or the last ones we have if TMDB can't be reached. */
-    fun load(context: Context): List<Pick> {
-        if (BuildConfig.TMDB_TOKEN.isEmpty()) return emptyList()
+    fun cached(context: Context, country: String): List<Pick> =
+        readCache(context)?.takeIf { countryOf(it.first) == country }?.second.orEmpty()
+
+    /** Today's picks, or the last ones we have for this country if TMDB can't be reached. */
+    fun load(context: Context, country: String, services: List<Service>): List<Pick> {
+        if (BuildConfig.TMDB_TOKEN.isEmpty() || services.isEmpty()) return emptyList()
         val cache = readCache(context)
-        val today = LocalDate.now().toString()
-        if (cache?.first == today) return cache.second
-        return runCatching { fetch().also { if (it.isNotEmpty()) writeCache(context, today, it) } }
+        val wanted = listOf(LocalDate.now(), country, services.map { it.packageName }.sorted().joinToString(",")).joinToString("|")
+        if (cache?.first == wanted) return cache.second
+        return runCatching { fetch(country, services).also { if (it.isNotEmpty()) writeCache(context, wanted, it) } }
             .onFailure { Log.w("Popular", "Couldn't fetch from TMDB", it) }
-            .getOrNull()?.takeIf { it.isNotEmpty() } ?: cache?.second.orEmpty()
+            .getOrNull()?.takeIf { it.isNotEmpty() } ?: cached(context, country)
     }
 
-    private fun fetch(): List<Pick> {
+    /** What was fetched is saved as day|country|services. Before there was a choice it was only the day. */
+    private fun countryOf(fetched: String) = fetched.split("|").getOrNull(1) ?: "NZ"
+
+    private fun fetch(country: String, services: List<Service>): List<Pick> {
         val pool = Executors.newFixedThreadPool(4)
         try {
-            return SERVICES.flatMap { service -> listOf(true, false).map { service to it } }
-                .flatMap { (service, isFilm) -> (1..PAGES).map { page -> pool.submit(Callable { discover(service, isFilm, page) }) } }
+            return services.flatMap { service -> listOf(true, false).map { service to it } }
+                .flatMap { (service, isFilm) -> (1..PAGES).map { page -> pool.submit(Callable { discover(country, service, isFilm, page) }) } }
                 .flatMap { it.get() }
         } finally {
             pool.shutdown()
         }
     }
 
-    private fun discover(service: Service, isFilm: Boolean, page: Int): List<Pick> {
+    private fun discover(country: String, service: Service, isFilm: Boolean, page: Int): List<Pick> {
         val path = "/discover/${if (isFilm) "movie" else "tv"}" +
-            "?watch_region=$REGION&with_watch_providers=${service.providerId}" +
+            "?watch_region=$country&with_watch_providers=${service.providers.joinToString("%7C")}" +
             // Included with the service or free. Leaves out anything to rent or buy.
             "&with_watch_monetization_types=flatrate%7Cfree%7Cads" +
             "&vote_average.gte=6.5&vote_count.gte=${service.minVotes}" +
@@ -193,7 +187,7 @@ object Popular {
     private fun readCache(context: Context): Pair<String, List<Pick>>? = runCatching {
         val saved = JSONObject(cacheFile(context).readText())
         check(saved.getInt("version") == CACHE_VERSION)
-        saved.getString("day") to saved.getJSONArray("picks").objects().map {
+        (if (saved.has("fetched")) saved.getString("fetched") else saved.getString("day")) to saved.getJSONArray("picks").objects().map {
             Pick(
                 it.getInt("id"), it.getBoolean("film"), it.getString("app"), it.getString("title"),
                 it.getString("year"), it.getDouble("rating"), it.getString("art"),
@@ -202,13 +196,13 @@ object Popular {
         }
     }.getOrNull()
 
-    private fun writeCache(context: Context, day: String, picks: List<Pick>) {
+    private fun writeCache(context: Context, fetched: String, picks: List<Pick>) {
         val saved = picks.map {
             JSONObject().put("id", it.tmdbId).put("film", it.isFilm).put("app", it.packageName).put("title", it.title)
                 .put("year", it.year).put("rating", it.rating).put("art", it.artwork)
                 .put("genres", JSONArray(it.genres))
         }
-        val file = JSONObject().put("version", CACHE_VERSION).put("day", day).put("picks", JSONArray(saved))
+        val file = JSONObject().put("version", CACHE_VERSION).put("fetched", fetched).put("picks", JSONArray(saved))
         cacheFile(context).writeText(file.toString())
     }
 }

@@ -75,7 +75,7 @@ fun SearchScreen(results: SearchResults, services: String, onSearch: (String) ->
             }
         } else {
             val message = when (results) {
-                SearchResults.None -> "Find a movie or TV show on $services"
+                SearchResults.None -> if (services.isEmpty()) "Turn on a streaming service first: go back, then up to Services" else "Find a movie or TV show on $services"
                 SearchResults.Searching -> "Searching…"
                 SearchResults.Failed -> "Couldn't search just now. Check the TV's internet connection."
                 is SearchResults.Found -> "Nothing called “${results.query}” on your services"

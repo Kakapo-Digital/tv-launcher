@@ -13,13 +13,13 @@ fun parseMatches(response: String): List<Pick> =
         .filter { it.optString("media_type") in setOf("movie", "tv") }
         .map { it.toPick(packageName = "", isFilm = it.getString("media_type") == "movie") }
 
-/** Which of our services have a title, included or free. Anything to rent or buy is ignored. */
-fun parseServices(response: String): List<String> {
-    val offers = JSONObject(response).getJSONObject("results").optJSONObject(REGION) ?: return emptyList()
+/** Which of our services have a title in [country], included or free. Anything to rent or buy is ignored. */
+fun parseServices(response: String, country: String): List<String> {
+    val offers = JSONObject(response).getJSONObject("results").optJSONObject(country) ?: return emptyList()
     val ids = listOf("flatrate", "free", "ads")
         .flatMap { offers.optJSONArray(it)?.objects().orEmpty() }
-        .map { it.getInt("provider_id") }
-    return SERVICES.filter { it.providerId in ids }.map { it.packageName }
+        .map { it.getInt("provider_id") }.toSet()
+    return servicesIn(country, ids).map { it.packageName }
 }
 
 /** Looks a title up across every service at once. */
@@ -32,13 +32,13 @@ object Search {
     private val services = ConcurrentHashMap<String, List<String>>()
 
     /** Best match first. A title on two services is there twice, so either is one press away. */
-    suspend fun find(query: String, installed: Set<String>): List<Pick> = coroutineScope {
+    suspend fun find(query: String, country: String, wanted: Set<String>): List<Pick> = coroutineScope {
         val matches = async(lookups) { parseMatches(Popular.tmdb("/search/multi?language=en-NZ&query=${encode(query)}")) }.await()
         matches.map { match ->
             async(lookups) {
                 val title = "/${if (match.isFilm) "movie" else "tv"}/${match.tmdbId}"
-                services.getOrPut(title) { parseServices(Popular.tmdb("$title/watch/providers")) }
-                    .filter { it in installed }
+                services.getOrPut(country + title) { parseServices(Popular.tmdb("$title/watch/providers"), country) }
+                    .filter { it in wanted }
                     .map { match.copy(packageName = it) }
             }
         }.awaitAll().flatten()
