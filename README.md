@@ -2,6 +2,8 @@
 
 A clean, ad-free home screen for Google TV and Android TV, built with Jetpack Compose for TV.
 
+It's set up for New Zealand and tested on one Chromecast with Google TV. Elsewhere, change the region and streaming services first: see [Make it yours](#make-it-yours).
+
 - **Jump back in:** a looping carousel of what you're partway through, across the apps that publish to Android TV's shared Watch Next list. Films watched to the credits are left out.
 - **Search:** press up from the top carousel, then OK, to find a movie or TV show across all your services at once, and see which ones have it.
 - **Settings:** press up again from search for shortcuts to the screensaver and the TV's own settings. Edit buttons chooses which ones show.
@@ -22,9 +24,15 @@ This uses an accessibility service because Google TV always prefers its own laun
 
 ## Build and install
 
-You need the Android SDK (platform 37) and JDK 21. Turn on Wireless debugging on the TV and pair with it, then:
+You need JDK 21 and the Android SDK (platform 37). The easiest way to get both is [Android Studio](https://developer.android.com/studio), and opening the project in it once sets up the rest. From the command line, point `ANDROID_HOME` at your SDK.
+
+For suggestions and search, add a TMDB token before you build: see [below](#search-and-suggestions).
+
+On the TV, turn on developer options (Settings > System > About, then press OK on the build number seven times). Then in Settings > System > Developer options, turn on Wireless debugging and choose "Pair device with pairing code". The pairing screen and the main Wireless debugging screen show different ports.
 
 ```bash
+adb pair TV_ADDRESS:PAIRING_PORT
+adb connect TV_ADDRESS:PORT
 ./gradlew assembleRelease testDebugUnitTest
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
