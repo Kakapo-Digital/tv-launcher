@@ -18,12 +18,7 @@ fun exactLink(page: String, packageName: String): String? {
     val text = page.replace("%25", "%").replace("%3A", ":").replace("%2F", "/")
     fun find(pattern: String) = Regex(pattern).find(text)?.groupValues?.get(1)
     return when (packageName) {
-        "com.netflix.ninja" -> find("""netflix\.com/title/(\d+)""")?.let {
-            // Already running, Netflix may only come to the front, so it's restarted on the title.
-            // Source 30 is how a TV home screen says the link came from it.
-            "intent://www.netflix.com/title/$it#Intent;scheme=https;launchFlags=0x10008000;" +
-                "component=com.netflix.ninja/.MainActivity;S.source=30;end"
-        }
+        "com.netflix.ninja" -> find("""netflix\.com/title/(\d+)""")?.let(::netflixTitle)
         "com.disney.disneyplus" -> find("""disneyplus\.com/(?:[a-z]{2}-[a-z]{2}/)?(browse/entity-$ID)""")
             ?.let { "https://www.disneyplus.com/$it" }
         "com.wbd.stream" -> find("""hbomax\.com/(?:[a-z]{2}/[a-z]{2}/)?((?:movie|show)/$ID)""")
@@ -31,6 +26,18 @@ fun exactLink(page: String, packageName: String): String? {
         TVNZ_PACKAGE -> find("""tvnz\.co\.nz/([A-Za-z0-9/_-]+)""")?.let { "https://www.tvnz.co.nz/$it" }
         else -> null
     }
+}
+
+private fun netflixTitle(id: String): String =
+    // Already running, Netflix may only come to the front, so it's restarted on the title.
+    // Source 30 is how a TV home screen says the link came from it.
+    "intent://www.netflix.com/title/$id#Intent;scheme=https;launchFlags=0x10008000;" +
+        "component=com.netflix.ninja/.MainActivity;S.source=30;end"
+
+/** A link that will still work later. The ones Netflix shares expire, but have the title's id inside. */
+fun lastingLink(packageName: String, link: String): String {
+    if (packageName != "com.netflix.ninja") return link
+    return Regex("(?:%26|%3D|[?&=])m(?:%3D|=)(\\d+)").find(link)?.let { netflixTitle(it.groupValues[1]) } ?: link
 }
 
 /** Finds where a suggestion or search result really lives. Only asked for once a title is chosen. */

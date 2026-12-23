@@ -1,11 +1,12 @@
 package com.kakapodigital.tvlauncher
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,7 +50,7 @@ private const val VISIBLE_EACH_SIDE = 2
  * With no cards it still shows one saying so, because the rest of the page moves focus through here.
  */
 @Composable
-fun HeroCarousel(cards: List<HeroCard>, state: CarouselState, modifier: Modifier = Modifier, onOpen: (HeroCard) -> Unit) {
+fun HeroCarousel(cards: List<HeroCard>, state: CarouselState, modifier: Modifier = Modifier, onHold: (HeroCard) -> Unit, onOpen: (HeroCard) -> Unit) {
     LaunchedEffect(cards) { state.reset() }
     FollowSelection(state)
     val interactions = remember { MutableInteractionSource() }
@@ -60,7 +61,11 @@ fun HeroCarousel(cards: List<HeroCard>, state: CarouselState, modifier: Modifier
             .fillMaxWidth()
             .height(CardSize.height + 24.dp)
             .turnsWithRemote { step -> if (cards.size > 1) state.index += step }
-            .clickable(interactions, indication = null) {
+            .combinedClickable(
+                interactions,
+                indication = null,
+                onLongClick = { if (cards.isNotEmpty()) onHold(cards[state.index.mod(cards.size)]) },
+            ) {
                 if (cards.isNotEmpty()) onOpen(cards[state.index.mod(cards.size)])
             },
         contentAlignment = Alignment.Center,
@@ -86,10 +91,10 @@ fun HeroCarousel(cards: List<HeroCard>, state: CarouselState, modifier: Modifier
                     },
                 ) {
                     val card = if (cards.isEmpty()) null else cards[slot.mod(cards.size)]
-                    when {
-                        card == null -> EmptyFace()
-                        card.video == null -> LiveFace()
-                        else -> VideoFace(card.video, card.appName)
+                    when (card) {
+                        null -> EmptyFace()
+                        is HeroCard.Button -> ButtonFace(card.button.run { copy(tile = tile.copy(titleOnCard = true)) })
+                        is HeroCard.Video -> VideoFace(card.video, card.appName)
                     }
                 }
             }
@@ -142,8 +147,12 @@ private fun EmptyFace() {
     }
 }
 
+/** A live channel, or whatever was pinned. */
 @Composable
-fun LiveFace() {
+fun BoxScope.ButtonFace(button: QuickButton) = if (button.isLive) LiveFace(button.tile) else TileFace(button.tile)
+
+@Composable
+private fun LiveFace(tile: Tile) {
     Column(
         Modifier.fillMaxSize()
             .background(Brush.linearGradient(listOf(Palette.LiveRed, Color(0xFF3A0D12))))
@@ -157,7 +166,7 @@ fun LiveFace() {
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.labelMedium,
         )
-        Text("TVNZ 1", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.displaySmall)
-        Text("Watch live now", color = Color.White, style = MaterialTheme.typography.bodyLarge)
+        Text(tile.title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.displaySmall)
+        tile.detail?.let { Text(it, color = Color.White, style = MaterialTheme.typography.bodyLarge) }
     }
 }

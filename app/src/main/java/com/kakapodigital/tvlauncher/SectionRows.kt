@@ -3,7 +3,7 @@ package com.kakapodigital.tvlauncher
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -72,20 +72,20 @@ private const val VISIBLE_AHEAD = 3
 
 sealed interface Face {
     data class App(val app: AppCard) : Face
-    data object Live : Face
+    data class Button(val button: QuickButton) : Face
     data class Video(val tile: Tile) : Face
 }
 
 /**
- * An app's section, laid out like a table: the app itself, then its rows of videos. TVNZ's live
- * card counts as part of the app. From the app, up and down go to the next section. In among the
+ * An app's section, laid out like a table: the app itself, then its rows of videos. Its quick
+ * buttons count as part of the app. From the app, up and down go to the next section. In among the
  * videos they go through the rows first.
  */
 @Composable
-fun AppRow(section: AppSection, onOpenLive: () -> Unit, onOpenVideo: (Tile) -> Unit, onOpenApp: (String) -> Unit) {
+fun AppRow(section: AppSection, onHold: (Face) -> Unit, onOpenVideo: (Tile) -> Unit, onOpenApp: (String) -> Unit) {
     val app = section.app
-    val lead = remember(app) { listOfNotNull(Face.App(app), Face.Live.takeIf { app.packageName == TVNZ_PACKAGE }) }
-    CardRow(lead, section.rows, onOpenLive, onOpenVideo, onOpenApp) { row ->
+    val lead = remember(app, section.buttons) { listOf(Face.App(app)) + section.buttons.map { Face.Button(it) } }
+    CardRow(lead, section.rows, onHold, onOpenVideo, onOpenApp) { row ->
         Header(app.name) {
             section.rows.forEachIndexed { index, it ->
                 val selected = index == row
@@ -102,7 +102,7 @@ fun AppRow(section: AppSection, onOpenLive: () -> Unit, onOpenVideo: (Tile) -> U
 
 /** Suggestions from every service. The genres come first, and down from there is the carousel. */
 @Composable
-fun GenreRow(section: GenreSection, onOpenVideo: (Tile) -> Unit) {
+fun GenreRow(section: GenreSection, onHold: (Face) -> Unit, onOpenVideo: (Tile) -> Unit) {
     var chosen by rememberSaveable { mutableIntStateOf(0) }
     val current = chosen.coerceAtMost(section.genres.lastIndex)
     // Waits for a pause, so running along the genres doesn't load every row on the way past.
@@ -121,7 +121,7 @@ fun GenreRow(section: GenreSection, onOpenVideo: (Tile) -> Unit) {
             // Scrolls far enough to see what each genre brings up, not just the genres.
             Modifier.onFocusChanged { if (it.isFocused) scope.launch { view.bringIntoView() } },
         ) { chosen = it }
-        CardRow(emptyList(), listOf(section.genres[shown.coerceAtMost(section.genres.lastIndex)]), {}, onOpenVideo, {}) {}
+        CardRow(emptyList(), listOf(section.genres[shown.coerceAtMost(section.genres.lastIndex)]), onHold, onOpenVideo, {}) {}
     }
 }
 
@@ -182,7 +182,7 @@ private fun Header(title: String, labels: @Composable RowScope.() -> Unit) = Row
 fun CardRow(
     lead: List<Face>,
     rows: List<TileRow>,
-    onOpenLive: () -> Unit,
+    onHold: (Face) -> Unit,
     onOpenVideo: (Tile) -> Unit,
     onOpenApp: (String) -> Unit,
     header: @Composable (row: Int) -> Unit,
@@ -232,10 +232,10 @@ fun CardRow(
                 }
                 true
             }
-            .clickable(interactions, indication = null) {
+            .combinedClickable(interactions, indication = null, onLongClick = { onHold(selected) }) {
                 when (selected) {
                     is Face.App -> onOpenApp(selected.app.packageName)
-                    Face.Live -> onOpenLive()
+                    is Face.Button -> onOpenVideo(selected.button.tile)
                     is Face.Video -> onOpenVideo(selected.tile)
                 }
             }
@@ -261,7 +261,7 @@ fun CardRow(
                     ) {
                         when (val face = faces[slot]) {
                             is Face.App -> AppFace(face.app)
-                            Face.Live -> LiveFace()
+                            is Face.Button -> ButtonFace(face.button)
                             is Face.Video -> TileFace(face.tile)
                         }
                     }
@@ -309,7 +309,7 @@ private fun AppFace(app: AppCard) = Box(Modifier.fillMaxSize(), contentAlignment
 }
 
 @Composable
-private fun BoxScope.TileFace(tile: Tile) {
+fun BoxScope.TileFace(tile: Tile) {
     if (tile.packageName == SPOTIFY_PACKAGE) {
         // Covers are square, so show all of it, with a faint copy filling the sides.
         AsyncImage(tile.artwork, null, Modifier.fillMaxSize(), alpha = 0.3f, contentScale = ContentScale.Crop)
@@ -348,8 +348,9 @@ private fun BoxScope.TileFace(tile: Tile) {
 @Composable
 private fun Caption(selected: Face, modifier: Modifier) {
     val (title, detail) = when (selected) {
-        is Face.App -> "Open ${selected.app.name}" to null
-        Face.Live -> "TVNZ 1" to "Watch live now"
+        is Face.App -> "Open ${selected.app.name}" to
+            "Hold OK to add live channels".takeIf { READY_MADE.any { it.tile.packageName == selected.app.packageName } }
+        is Face.Button -> selected.button.tile.title to selected.button.tile.detail
         is Face.Video -> selected.tile.title to selected.tile.detail
     }
     Column(modifier) {

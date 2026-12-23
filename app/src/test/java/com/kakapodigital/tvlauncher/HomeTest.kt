@@ -1,25 +1,23 @@
 package com.kakapodigital.tvlauncher
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HomeTest {
     private val film = WatchNextItem("app", "Film", null, 10, 100, 0, "https://a.nz/1", null, isFilm = true)
 
+    private fun hero(watching: List<WatchNextItem>, buttons: List<QuickButton>, liveNow: Boolean = false) =
+        heroCards(watching, buttons, { liveNow }) { "App" }.map { it.tile.title }
+
     @Test fun liveOpensTheCarouselAtLiveTimesAndEndsItOtherwise() {
-        assertNull(heroCards(listOf(film), hasLive = true, liveFirst = true) { "App" }.first().video)
-        val usual = heroCards(listOf(film), hasLive = true, liveFirst = false) { "App" }
-        assertEquals(film, usual.first().video)
-        assertNull(usual.last().video)
+        assertEquals(listOf("TVNZ 1", "Film"), hero(listOf(film), FIRST_BUTTONS, liveNow = true))
+        assertEquals(listOf("Film", "TVNZ 1"), hero(listOf(film), FIRST_BUTTONS))
     }
 
-    @Test fun liveIsThereEvenWithNothingInProgress() =
-        assertEquals(1, heroCards(emptyList(), hasLive = true, liveFirst = false) { "App" }.size)
-
-    @Test fun liveIsLeftOutWithoutTheAppThatPlaysIt() {
-        assertEquals(listOf(film), heroCards(listOf(film), hasLive = false, liveFirst = true) { "App" }.map { it.video })
-        assertEquals(emptyList<HeroCard>(), heroCards(emptyList(), hasLive = false, liveFirst = false) { "App" })
+    @Test fun pinnedTitlesComeFirstAndOnlyOnce() {
+        val pinned = Tile("app", "film", null, null, "https://a.nz/1").toButton(onTop = true)
+        assertEquals(listOf("film", "TVNZ 1"), hero(listOf(film), listOf(pinned) + FIRST_BUTTONS))
+        assertEquals(listOf("Film"), hero(listOf(film), listOf(pinned.copy(onTop = false))))
     }
 
     @Test fun suggestionsUseWantedRowsInOrderWithoutRepeats() {

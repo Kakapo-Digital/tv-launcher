@@ -18,15 +18,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 
-/** One card in the top carousel. A null [video] is the live TV card. */
-data class HeroCard(val video: WatchNextItem?, val appName: String)
+/** One card in the top carousel. */
+sealed interface HeroCard {
+    val tile: Tile
+
+    data class Video(val video: WatchNextItem, val appName: String) : HeroCard {
+        override val tile get() = video.toTile()
+    }
+
+    data class Button(val button: QuickButton) : HeroCard {
+        override val tile get() = button.tile
+    }
+}
 
 data class TileRow(val label: String, val tiles: List<Tile>)
 
 sealed interface HomeSection
 
 /** An app and its videos. Up and down swaps between [rows] once you're in among the videos. */
-data class AppSection(val app: AppCard, val rows: List<TileRow>) : HomeSection
+data class AppSection(val app: AppCard, val buttons: List<QuickButton>, val rows: List<TileRow>) : HomeSection
 
 /** Suggestions from every service, with one row for each genre. */
 data class GenreSection(val title: String, val genres: List<TileRow>) : HomeSection
@@ -56,23 +66,29 @@ data class Home(
     val hero: List<HeroCard>,
     val sections: List<HomeSection>,
     val usesTmdb: Boolean,
+    /** Every one there is, including those of apps not on the home screen. */
+    val buttons: List<QuickButton>,
     val needsPermission: Boolean,
 )
 
 /**
- * Live TV opens the carousel at live TV times. Otherwise it goes last, and since the carousel
- * loops, that leaves it one press to the left of the start. Without TVNZ+ there's nothing to open it.
+ * Pinned titles come first, after any live channel whose time it is. Other live channels go last,
+ * and since the carousel loops, that leaves them one press to the left of the start.
  */
 fun heroCards(
     watching: List<WatchNextItem>,
-    hasLive: Boolean,
-    liveFirst: Boolean,
+    buttons: List<QuickButton>,
+    leadsNow: (QuickButton) -> Boolean,
     appName: (String) -> String,
 ): List<HeroCard> {
-    val live = if (hasLive) listOf(HeroCard(null, "TVNZ+")) else emptyList()
-    val videos = watching.map { HeroCard(it, appName(it.packageName)) }
-    return if (liveFirst) live + videos else videos + live
+    val (live, pinned) = buttons.filter { it.onTop }.partition { it.isLive }
+    val (leading, other) = live.partition(leadsNow)
+    val pinnedIds = pinned.map { it.id }
+    val videos = watching.filter { buttonId(it.packageName, it.headline) !in pinnedIds }.map { HeroCard.Video(it, appName(it.packageName)) }
+    return (leading + pinned).map { HeroCard.Button(it) } + videos + other.map { HeroCard.Button(it) }
 }
+
+fun WatchNextItem.toTile() = Tile(packageName, headline, subline, artwork, link.orEmpty())
 
 sealed interface SearchResults {
     data object None : SearchResults
@@ -109,6 +125,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val today = withContext(Dispatchers.IO) { Popular.load(getApplication()) }
             if (today != saved) home = withContext(Dispatchers.IO) { load(canReadListings, today) }
         }
+    }
+
+    fun changeButtons(buttons: List<QuickButton>) {
+        QuickButtons.save(getApplication(), buttons)
+        reload()
     }
 
     /** After the home screen has been edited. */
@@ -166,28 +187,31 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val watching = if (canReadListings) attempt { WatchNext.read(context).jumpBackIn() }.orEmpty() else emptyList()
         val suggested = if (canReadListings) attempt { Suggestions.read(context) }.orEmpty() else emptyMap()
 
+        val allButtons = QuickButtons.load(context)
+        val buttons = allButtons.filter { button -> apps.any { it.packageName == button.tile.packageName } }.map { it.upToDate(watching) }
+
         val started = watching.map { it.headline.lowercase() }.toSet()
         val picks = playable(popular, apps.map { it.packageName }.toSet()).filter { it.title.lowercase() !in started }
 
         return Home(
-            hero = heroCards(
-                watching,
-                hasLive = apps.any { it.packageName == TVNZ_PACKAGE },
-                liveFirst = isLiveTvTime(LocalDateTime.now()),
-                ::appName,
-            ),
+            hero = heroCards(watching, buttons, { it.leadsAt(LocalDateTime.now()) }, ::appName),
             sections = sections.mapNotNull { id ->
                 when (id) {
                     SUGGESTED_FILMS -> genreSection("Suggested movies", picks, isFilm = true)
                     SUGGESTED_SHOWS -> genreSection("Suggested TV shows", picks, isFilm = false)
                     else -> apps.firstOrNull { it.packageName == id }?.let { app ->
-                        val inProgress = watching.filter { it.packageName == id }.map { it.toTile() }
-                        fun popular(isFilm: Boolean) = popularOn(id, picks, isFilm, LocalDate.now()).map { it.toTile() }
-                        AppSection(app, appRows(id, inProgress, suggested[id].orEmpty(), popular(isFilm = false), popular(isFilm = true)))
+                        val pinned = buttons.filter { it.tile.packageName == id }
+                        // Pinned titles are already there, beside the app.
+                        fun List<Tile>.others() = filter { tile -> pinned.none { it.id == buttonId(id, tile.title) } }
+                        fun popular(isFilm: Boolean) = popularOn(id, picks, isFilm, LocalDate.now()).map { it.toTile() }.others()
+                        val inProgress = watching.filter { it.packageName == id }.map { it.toTile() }.others()
+                        val rows = appRows(id, inProgress, suggested[id].orEmpty().others(), popular(isFilm = false), popular(isFilm = true))
+                        AppSection(app, pinned, rows)
                     }
                 }
             },
             usesTmdb = picks.isNotEmpty(),
+            buttons = allButtons,
             needsPermission = !canReadListings,
         )
     }
@@ -206,8 +230,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         pick = this,
         titleOnCard = true,
     )
-
-    private fun WatchNextItem.toTile() = Tile(packageName, headline, subline, artwork, link.orEmpty())
 
     private fun <T> attempt(read: () -> T): T? =
         runCatching(read).onFailure { Log.w("Home", "Couldn't read the TV listings", it) }.getOrNull()

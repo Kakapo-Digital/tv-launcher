@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,12 +56,10 @@ fun HomeScreen(
     model: HomeViewModel,
     isHomeScreen: Boolean,
     onAllowWatchNext: () -> Unit,
-    onOpenLink: (packageName: String, link: String) -> Unit,
     onOpenVideo: (Tile) -> Unit,
     onOpenApp: (packageName: String) -> Unit,
     onOpenSettings: (Shortcut) -> Unit,
 ) {
-    val openLive = { onOpenLink(TVNZ_PACKAGE, TVNZ_1_LIVE) }
     // None of this is saved, so a restarted launcher always opens at the top.
     val list = remember { LazyListState() }
     val heroState = remember { CarouselState() }
@@ -72,7 +71,19 @@ fun HomeScreen(
     var heroFocused by remember { mutableStateOf(false) }
     // Stays set while a settings screen is open, so coming back finds the row still there.
     var aboveHero by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf<HoldMenu?>(null) }
+    fun hold(face: Face) {
+        val home = model.home ?: return
+        val packageName = when (face) {
+            is Face.App -> face.app.packageName
+            is Face.Button -> face.button.tile.packageName
+            is Face.Video -> face.tile.packageName
+        }
+        val app = home.sections.filterIsInstance<AppSection>().firstOrNull { it.app.packageName == packageName }?.app
+        menu = holdMenu(face, app?.name, home.buttons, model::changeButtons)
+    }
     LaunchedEffect(model.topTrips) {
+        menu = null
         searching = false
         editingHome = false
         heroState.index = 0
@@ -80,94 +91,99 @@ fun HomeScreen(
     WhenTvSleeps(model::goToTop)
 
     MaterialTheme(colorScheme = darkColorScheme(primary = Palette.Accent, background = Palette.Background)) {
-        // The window itself draws the background, so it is only painted once per frame.
-        Box(Modifier.fillMaxSize()) {
-            val home = model.home ?: return@Box
-            if (searching) {
-                BackHandler {
-                    searching = false
-                    model.search("")
+        Box(Modifier.onPreviewKeyEvent { event -> menu?.onKey(event, onClose = { menu = null }) ?: false }) {
+            // The window itself draws the background, so it is only painted once per frame.
+            Box(Modifier.fillMaxSize()) {
+                val home = model.home ?: return@Box
+                if (searching) {
+                    BackHandler {
+                        searching = false
+                        model.search("")
+                    }
+                    SearchScreen(model.searchResults, model.searchedServices(), model::search, ::hold, onOpenVideo)
+                    return@Box
                 }
-                SearchScreen(model.searchResults, model.searchedServices(), model::search, onOpenVideo)
-                return@Box
-            }
-            if (editingHome) {
-                // However it closes, including the Home button.
-                DisposableEffect(Unit) { onDispose { model.reload() } }
-                EditHome(onDone = model::goToTop)
-                return@Box
-            }
-            LaunchedEffect(model.topTrips) {
-                list.scrollToItem(0)
-                heroFocus.requestFocus()
-            }
-            // One press from anywhere. At the top, back leaves, unless this is the home screen.
-            BackHandler(!heroFocused || isHomeScreen) { model.goToTop() }
+                if (editingHome) {
+                    // However it closes, including the Home button.
+                    DisposableEffect(Unit) { onDispose { model.reload() } }
+                    EditHome(onDone = model::goToTop)
+                    return@Box
+                }
+                LaunchedEffect(model.topTrips) {
+                    list.scrollToItem(0)
+                    heroFocus.requestFocus()
+                }
+                // One press from anywhere. At the top, back leaves, unless this is the home screen.
+                BackHandler(!heroFocused || isHomeScreen) { model.goToTop() }
 
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                state = list,
-                contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                item(key = "hero") {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Column(
-                            Modifier.onFocusChanged { if (it.hasFocus) aboveHero = true },
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            // Slides in above search on the way up. Without search it's always there.
-                            AnimatedVisibility(aboveHero || !Search.available) {
-                                Box(Modifier.padding(bottom = 8.dp)) {
-                                    SettingsRow(settingsFocus, if (Search.available) searchFocus else heroFocus, onOpenSettings) { editingHome = true }
+                LazyColumn(
+                    Modifier.fillMaxSize(),
+                    state = list,
+                    contentPadding = PaddingValues(top = 12.dp, bottom = 40.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item(key = "hero") {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(
+                                Modifier.onFocusChanged { if (it.hasFocus) aboveHero = true },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                // Slides in above search on the way up. Without search it's always there.
+                                AnimatedVisibility(aboveHero || !Search.available) {
+                                    Box(Modifier.padding(bottom = 8.dp)) {
+                                        SettingsRow(settingsFocus, if (Search.available) searchFocus else heroFocus, onOpenSettings) { editingHome = true }
+                                    }
+                                }
+                                if (Search.available) {
+                                    Pill(
+                                        "Search",
+                                        Modifier.focusRequester(searchFocus).onUp { settingsFocus.requestFocus() }
+                                            .focusProperties { down = heroFocus },
+                                    ) { searching = true }
                                 }
                             }
-                            if (Search.available) {
-                                Pill(
-                                    "Search",
-                                    Modifier.focusRequester(searchFocus).onUp { settingsFocus.requestFocus() }
-                                        .focusProperties { down = heroFocus },
-                                ) { searching = true }
+                            HeroCarousel(
+                                home.hero,
+                                heroState,
+                                Modifier
+                                    .focusRequester(heroFocus)
+                                    .onFocusChanged {
+                                        heroFocused = it.isFocused
+                                        if (it.isFocused) aboveHero = false
+                                    }
+                                    .onUp { (if (Search.available) searchFocus else settingsFocus).requestFocus() },
+                                onHold = { hold(if (it is HeroCard.Button) Face.Button(it.button) else Face.Video(it.tile)) },
+                            ) { onOpenVideo(it.tile) }
+                        }
+                    }
+                    if (home.needsPermission) {
+                        item(key = "permission") {
+                            Button(onAllowWatchNext, Modifier.padding(horizontal = SidePadding)) {
+                                Text("Show what I've been watching")
                             }
                         }
-                        HeroCarousel(
-                            home.hero,
-                            heroState,
-                            Modifier
-                                .focusRequester(heroFocus)
-                                .onFocusChanged {
-                                    heroFocused = it.isFocused
-                                    if (it.isFocused) aboveHero = false
-                                }
-                                .onUp { (if (Search.available) searchFocus else settingsFocus).requestFocus() },
-                        ) { card ->
-                            if (card.video == null) openLive() else onOpenLink(card.video.packageName, card.video.link.orEmpty())
+                    }
+                    items(home.sections, key = { if (it is AppSection) it.app.packageName else (it as GenreSection).title }) {
+                        when (it) {
+                            is AppSection -> AppRow(it, ::hold, onOpenVideo, onOpenApp)
+                            is GenreSection -> GenreRow(it, ::hold, onOpenVideo)
+                        }
+                    }
+                    if (home.usesTmdb) {
+                        item(key = "credit") {
+                            // TMDB and JustWatch both ask to be credited where their data is used.
+                            OneLine(
+                                "Suggestions from TMDB, availability from JustWatch. Uses the TMDB API but is not endorsed or certified by TMDB.",
+                                Palette.Muted,
+                                Modifier.padding(horizontal = SidePadding),
+                            )
                         }
                     }
                 }
-                if (home.needsPermission) {
-                    item(key = "permission") {
-                        Button(onAllowWatchNext, Modifier.padding(horizontal = SidePadding)) {
-                            Text("Show what I've been watching")
-                        }
-                    }
-                }
-                items(home.sections, key = { if (it is AppSection) it.app.packageName else (it as GenreSection).title }) {
-                    when (it) {
-                        is AppSection -> AppRow(it, openLive, onOpenVideo, onOpenApp)
-                        is GenreSection -> GenreRow(it, onOpenVideo)
-                    }
-                }
-                if (home.usesTmdb) {
-                    item(key = "credit") {
-                        // TMDB and JustWatch both ask to be credited where their data is used.
-                        OneLine(
-                            "Suggestions from TMDB, availability from JustWatch. Uses the TMDB API but is not endorsed or certified by TMDB.",
-                            Palette.Muted,
-                            Modifier.padding(horizontal = SidePadding),
-                        )
-                    }
-                }
+            }
+            menu?.let {
+                HoldMenuPanel(it)
+                BackHandler { menu = null }
             }
         }
     }

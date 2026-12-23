@@ -7,7 +7,8 @@ It's set up for New Zealand and tested on one Chromecast with Google TV. Elsewhe
 - **Jump back in:** a looping carousel of what you're partway through, across the apps that publish to Android TV's shared Watch Next list. Films watched to the credits are left out.
 - **Search:** press up from the top carousel, then OK, to find a movie or TV show across all your services at once, and see which ones have it.
 - **Settings:** press up again from search for shortcuts to the screensaver and the TV's own settings. Edit buttons chooses which ones show.
-- **Live TV:** a card that opens TVNZ 1 live, and moves to the front of the carousel at live TV times. Only there if TVNZ+ is installed.
+- **Quick buttons:** hold OK on any movie or show, in search too, to pin it beside its app or at the top. A pinned show opens at the episode you're up to, if its app shares that. Hold OK on an app to add its live channels. Hold OK on a button to move or remove it.
+- **Live TV:** TVNZ 1 is there to start with if TVNZ+ is installed, and leads the top carousel around the 6pm news and on Sunday evenings.
 - **Edit home:** in the settings row, choose which apps and suggestions the home screen has, add any other TV app, and put them all in your order.
 - **A section per app:** the app first, then its videos. In among the videos, up and down goes through its rows (what you're partway through, then suggestions) before moving on to the next app. Apps that don't share suggestions get a row of popular TV shows and a row of popular movies on that service.
 - **Suggested movies and TV shows:** a daily mix of well-rated titles included with your services, with a genre picker. Never rentals or purchases.
@@ -54,7 +55,7 @@ Without one, everything else still works. The token is built into the APK, so do
 ## Make it yours
 
 - The apps a new install starts with, and live TV times: `Apps.kt`
-- The live channel: `LiveTv.kt`
+- The live channels people can add: `READY_MADE` in `QuickButtons.kt`. Additions for other apps and countries are welcome, as long as you've checked the link opens on a TV
 - Which suggestion rows each app shows: `Suggestions.kt`
 - Streaming services, region and rating cut-offs: `Popular.kt`
 

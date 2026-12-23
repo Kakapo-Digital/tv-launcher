@@ -27,7 +27,6 @@ class MainActivity : ComponentActivity() {
                 model = model,
                 isHomeScreen = HomeButton.isOn,
                 onAllowWatchNext = { askPermission.launch(READ_TV_LISTINGS) },
-                onOpenLink = { packageName, link -> report(Apps.openLink(this, packageName, link)) },
                 onOpenVideo = ::openVideo,
                 onOpenApp = { report(Apps.open(this, it)) },
                 onOpenSettings = { report(Apps.start(this, it.intent)) },
