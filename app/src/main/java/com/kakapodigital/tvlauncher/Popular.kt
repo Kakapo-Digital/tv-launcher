@@ -72,6 +72,13 @@ private val GENRES = listOf(
 )
 private const val NEWS_AND_TALK = "10763,10767"
 
+/**
+ * Only what the installed apps can play, each title once. Repeats are dropped after the missing apps
+ * are, so a title on two services isn't lost when only the second is installed.
+ */
+fun playable(picks: List<Pick>, installed: Set<String>): List<Pick> =
+    picks.filter { it.packageName in installed }.distinctBy { it.isFilm to it.tmdbId }
+
 /** One pick from each service in turn, in an order that changes daily. */
 fun mixForToday(picks: List<Pick>, today: LocalDate): List<Pick> {
     val random = Random(today.toEpochDay())
@@ -152,7 +159,6 @@ object Popular {
             return SERVICES.flatMap { service -> listOf(true, false).map { service to it } }
                 .flatMap { (service, isFilm) -> (1..PAGES).map { page -> pool.submit(Callable { discover(service, isFilm, page) }) } }
                 .flatMap { it.get() }
-                .distinctBy { it.isFilm to it.tmdbId }
         } finally {
             pool.shutdown()
         }

@@ -10,6 +10,12 @@ class PopularTest {
 
     private fun pick(id: Int, app: String, film: Boolean = true) = Pick(id, film, app, "Title $id", "2020", 7.0, "art")
 
+    @Test fun suggestsATitleOnceFromAnAppThatIsInstalled() {
+        val picks = listOf(pick(1, "a"), pick(1, "b"), pick(2, "a"))
+        assertEquals(listOf(pick(1, "a"), pick(2, "a")), playable(picks, setOf("a", "b")))
+        assertEquals(listOf(pick(1, "b")), playable(picks, setOf("b")))
+    }
+
     @Test fun takesFromEachServiceInTurn() {
         val picks = (1..30).map { pick(it, "big") } + pick(100, "small")
         val mix = mixForToday(picks, today)

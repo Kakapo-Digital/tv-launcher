@@ -155,7 +155,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val suggested = if (canReadListings) attempt { Suggestions.read(context) }.orEmpty() else emptyMap()
 
         val started = watching.map { it.headline.lowercase() }.toSet()
-        val picks = popular.filter { pick -> pick.title.lowercase() !in started && apps.any { it.packageName == pick.packageName } }
+        val picks = playable(popular, apps.map { it.packageName }.toSet()).filter { it.title.lowercase() !in started }
 
         return Home(
             hero = heroCards(
