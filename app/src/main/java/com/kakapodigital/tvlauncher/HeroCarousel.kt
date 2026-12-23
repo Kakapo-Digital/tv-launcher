@@ -45,6 +45,8 @@ private const val VISIBLE_EACH_SIDE = 2
  *
  * The selected index runs on past both ends, and cards are picked from it by wrapping. The movement
  * is only read while drawing, never while composing, which keeps it smooth on slow hardware.
+ *
+ * With no cards it still shows one saying so, because the rest of the page moves focus through here.
  */
 @Composable
 fun HeroCarousel(cards: List<HeroCard>, state: CarouselState, modifier: Modifier = Modifier, onOpen: (HeroCard) -> Unit) {
@@ -58,7 +60,9 @@ fun HeroCarousel(cards: List<HeroCard>, state: CarouselState, modifier: Modifier
             .fillMaxWidth()
             .height(CardSize.height + 24.dp)
             .turnsWithRemote { step -> if (cards.size > 1) state.index += step }
-            .clickable(interactions, indication = null) { onOpen(cards[state.index.mod(cards.size)]) },
+            .clickable(interactions, indication = null) {
+                if (cards.isNotEmpty()) onOpen(cards[state.index.mod(cards.size)])
+            },
         contentAlignment = Alignment.Center,
     ) {
         // One extra card each side, invisible at rest, so the next one is ready to slide in.
@@ -81,8 +85,12 @@ fun HeroCarousel(cards: List<HeroCard>, state: CarouselState, modifier: Modifier
                         dimBy((away * 0.36f).coerceAtMost(0.8f))
                     },
                 ) {
-                    val card = cards[slot.mod(cards.size)]
-                    if (card.video == null) LiveFace() else VideoFace(card.video, card.appName)
+                    val card = if (cards.isEmpty()) null else cards[slot.mod(cards.size)]
+                    when {
+                        card == null -> EmptyFace()
+                        card.video == null -> LiveFace()
+                        else -> VideoFace(card.video, card.appName)
+                    }
                 }
             }
         }
@@ -120,6 +128,17 @@ private fun VideoFace(video: WatchNextItem, appName: String) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyFace() {
+    Column(
+        Modifier.fillMaxSize().background(Palette.Card).padding(28.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom),
+    ) {
+        Text("Nothing in progress", color = Color.White, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleLarge)
+        Text("What you're partway through will show up here", color = Palette.Muted, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

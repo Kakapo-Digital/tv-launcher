@@ -8,14 +8,19 @@ class HomeTest {
     private val film = WatchNextItem("app", "Film", null, 10, 100, 0, "https://a.nz/1", null, isFilm = true)
 
     @Test fun liveOpensTheCarouselAtLiveTimesAndEndsItOtherwise() {
-        assertNull(heroCards(listOf(film), liveFirst = true) { "App" }.first().video)
-        val usual = heroCards(listOf(film), liveFirst = false) { "App" }
+        assertNull(heroCards(listOf(film), hasLive = true, liveFirst = true) { "App" }.first().video)
+        val usual = heroCards(listOf(film), hasLive = true, liveFirst = false) { "App" }
         assertEquals(film, usual.first().video)
         assertNull(usual.last().video)
     }
 
     @Test fun liveIsThereEvenWithNothingInProgress() =
-        assertEquals(1, heroCards(emptyList(), liveFirst = false) { "App" }.size)
+        assertEquals(1, heroCards(emptyList(), hasLive = true, liveFirst = false) { "App" }.size)
+
+    @Test fun liveIsLeftOutWithoutTheAppThatPlaysIt() {
+        assertEquals(listOf(film), heroCards(listOf(film), hasLive = false, liveFirst = true) { "App" }.map { it.video })
+        assertEquals(emptyList<HeroCard>(), heroCards(emptyList(), hasLive = false, liveFirst = false) { "App" })
+    }
 
     @Test fun suggestionsUseWantedRowsInOrderWithoutRepeats() {
         fun tile(title: String) = Tile(YOUTUBE_PACKAGE, title, null, null, "https://a.nz/$title")

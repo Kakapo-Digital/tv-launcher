@@ -59,10 +59,15 @@ data class Home(
 
 /**
  * Live TV opens the carousel at live TV times. Otherwise it goes last, and since the carousel
- * loops, that leaves it one press to the left of the start.
+ * loops, that leaves it one press to the left of the start. Without TVNZ+ there's nothing to open it.
  */
-fun heroCards(watching: List<WatchNextItem>, liveFirst: Boolean, appName: (String) -> String): List<HeroCard> {
-    val live = listOf(HeroCard(null, "TVNZ+"))
+fun heroCards(
+    watching: List<WatchNextItem>,
+    hasLive: Boolean,
+    liveFirst: Boolean,
+    appName: (String) -> String,
+): List<HeroCard> {
+    val live = if (hasLive) listOf(HeroCard(null, "TVNZ+")) else emptyList()
     val videos = watching.map { HeroCard(it, appName(it.packageName)) }
     return if (liveFirst) live + videos else videos + live
 }
@@ -153,7 +158,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val picks = popular.filter { pick -> pick.title.lowercase() !in started && apps.any { it.packageName == pick.packageName } }
 
         return Home(
-            hero = heroCards(watching, isLiveTvTime(LocalDateTime.now()), ::appName),
+            hero = heroCards(
+                watching,
+                hasLive = apps.any { it.packageName == TVNZ_PACKAGE },
+                liveFirst = isLiveTvTime(LocalDateTime.now()),
+                ::appName,
+            ),
             apps = apps.map { app ->
                 val inProgress = watching.filter { it.packageName == app.packageName }.map { it.toTile() }
                 fun popular(isFilm: Boolean) = popularOn(app.packageName, picks, isFilm, LocalDate.now()).map { it.toTile() }
