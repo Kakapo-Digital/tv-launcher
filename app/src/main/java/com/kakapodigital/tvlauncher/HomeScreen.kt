@@ -68,11 +68,13 @@ fun HomeScreen(
     val searchFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
     var searching by remember { mutableStateOf(false) }
+    var editingApps by remember { mutableStateOf(false) }
     var heroFocused by remember { mutableStateOf(false) }
     // Stays set while a settings screen is open, so coming back finds the row still there.
     var aboveHero by remember { mutableStateOf(false) }
     LaunchedEffect(model.topTrips) {
         searching = false
+        editingApps = false
         heroState.index = 0
     }
     WhenTvSleeps(model::goToTop)
@@ -87,6 +89,12 @@ fun HomeScreen(
                     model.search("")
                 }
                 SearchScreen(model.searchResults, model.searchedServices(), model::search, onOpenVideo)
+                return@Box
+            }
+            if (editingApps) {
+                // However it closes, including the Home button.
+                DisposableEffect(Unit) { onDispose { model.reload() } }
+                EditApps(onDone = model::goToTop)
                 return@Box
             }
             LaunchedEffect(model.topTrips) {
@@ -111,7 +119,7 @@ fun HomeScreen(
                             // Slides in above search on the way up. Without search it's always there.
                             AnimatedVisibility(aboveHero || !Search.available) {
                                 Box(Modifier.padding(bottom = 8.dp)) {
-                                    SettingsRow(settingsFocus, if (Search.available) searchFocus else heroFocus, onOpenSettings)
+                                    SettingsRow(settingsFocus, if (Search.available) searchFocus else heroFocus, onOpenSettings) { editingApps = true }
                                 }
                             }
                             if (Search.available) {

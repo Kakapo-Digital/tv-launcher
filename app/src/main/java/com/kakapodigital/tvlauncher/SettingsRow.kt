@@ -35,10 +35,10 @@ import androidx.tv.material3.Text
 
 /**
  * Shortcuts to the TV's settings. Edit lists every one this TV has, and pressing one shows or hides
- * it. [entry] is where focus arrives, and [below] is where down goes.
+ * it. Edit apps is always there. [entry] is where focus arrives, and [below] is where down goes.
  */
 @Composable
-fun SettingsRow(entry: FocusRequester, below: FocusRequester, onOpen: (Shortcut) -> Unit) {
+fun SettingsRow(entry: FocusRequester, below: FocusRequester, onOpen: (Shortcut) -> Unit, onEditApps: () -> Unit) {
     val context = LocalContext.current
     val available = remember { Shortcuts.available(context) }
     var shown by remember { mutableStateOf(Shortcuts.shown(context)) }
@@ -77,10 +77,15 @@ fun SettingsRow(entry: FocusRequester, below: FocusRequester, onOpen: (Shortcut)
                     }
                 }
             }
+            if (!editing) {
+                key("apps") {
+                    Pill("Edit apps", down.then(if (visible.isEmpty()) Modifier.focusRequester(entry) else Modifier), faded = true, onClick = onEditApps)
+                }
+            }
             key("edit") {
                 Pill(
-                    if (editing) "Done" else "Edit",
-                    down.focusRequester(editFocus).then(if (visible.isEmpty()) Modifier.focusRequester(entry) else Modifier),
+                    if (editing) "Done" else "Edit buttons",
+                    down.focusRequester(editFocus).then(if (editing && visible.isEmpty()) Modifier.focusRequester(entry) else Modifier),
                     faded = !editing,
                 ) { if (editing) finish() else editing = true }
             }

@@ -1,6 +1,7 @@
 package com.kakapodigital.tvlauncher
 
 import java.time.LocalDateTime
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -22,5 +23,19 @@ class AppsTest {
         assertTrue(isLiveTvTime(sunday(17, 0)))
         assertTrue(isLiveTvTime(sunday(23, 59)))
         assertFalse(isLiveTvTime(monday(17, 0)))
+    }
+
+    @Test fun startsWithOurAppsOrEverythingIfThereAreNone() {
+        assertEquals(listOf(YOUTUBE_PACKAGE, TVNZ_PACKAGE), chosenApps(null, listOf("other", TVNZ_PACKAGE, YOUTUBE_PACKAGE)))
+        assertEquals(listOf("x", "y"), chosenApps(null, listOf("x", "y")))
+    }
+
+    @Test fun keepsTheChosenAppsAndOrder() {
+        assertEquals(listOf("b", "a"), chosenApps(listOf("b", "gone", "a"), listOf("a", "b", "c")))
+        assertEquals(emptyList<String>(), chosenApps(emptyList(), listOf("a")))
+    }
+
+    @Test fun remembersAChosenAppThatIsNotInstalledJustNow() {
+        assertEquals(listOf("a", "gone"), appsToSave(listOf("a"), listOf("b", "gone", "a"), listOf("a", "b")))
     }
 }

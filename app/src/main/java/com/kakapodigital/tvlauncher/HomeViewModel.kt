@@ -94,8 +94,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         topTrips++
     }
 
+    private var canReadListings = false
+
     /** Runs each time the home screen comes back, so it reflects what was just watched. */
     fun refresh(canReadListings: Boolean) {
+        this.canReadListings = canReadListings
         viewModelScope.launch {
             // Show what we have straight away, then add today's picks if they need fetching.
             val saved = withContext(Dispatchers.IO) { Popular.cached(getApplication()) }
@@ -104,6 +107,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             if (today != saved) home = withContext(Dispatchers.IO) { load(canReadListings, today) }
         }
     }
+
+    /** After the apps have been edited. */
+    fun reload() = refresh(canReadListings)
 
     var searchResults by mutableStateOf<SearchResults>(SearchResults.None)
         private set

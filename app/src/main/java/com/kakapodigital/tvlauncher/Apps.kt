@@ -11,7 +11,7 @@ import java.time.LocalTime
 const val YOUTUBE_PACKAGE = "com.google.android.youtube.tv"
 const val SPOTIFY_PACKAGE = "com.spotify.tv.android"
 
-/** The home screen's app cards, most used first. Any that aren't installed are left out. */
+/** The apps to start with, until someone picks their own. Any that aren't installed are left out. */
 val APPS = listOf(
     YOUTUBE_PACKAGE,
     TVNZ_PACKAGE,
@@ -21,6 +21,19 @@ val APPS = listOf(
     "com.mediaworks.android.tv", // ThreeNow
     SPOTIFY_PACKAGE,
 )
+
+/**
+ * The apps on the home screen, in order. [saved] is what was picked in Edit apps, or null if nobody
+ * has. A TV with none of the apps we start with shows everything it has instead.
+ */
+fun chosenApps(saved: List<String>?, installed: List<String>): List<String> {
+    val chosen = (saved ?: APPS).filter { it in installed }
+    return if (saved == null && chosen.isEmpty()) installed else chosen
+}
+
+/** What to save for [shown]. Chosen apps that aren't installed just now stay, for if they come back. */
+fun appsToSave(shown: List<String>, saved: List<String>?, installed: List<String>): List<String> =
+    shown + (saved ?: APPS).filter { it !in installed }
 
 /** When live TV leads the row: around the 6pm news every day, and all evening on Sundays. */
 fun isLiveTvTime(now: LocalDateTime): Boolean {
@@ -32,18 +45,49 @@ fun isLiveTvTime(now: LocalDateTime): Boolean {
 class AppCard(val packageName: String, val name: String, val banner: Drawable?, val icon: Drawable)
 
 object Apps {
-    fun installed(context: Context): List<AppCard> {
+    private const val PREFERENCES = "apps"
+    private const val SHOWN = "shown"
+
+    /** The home screen's apps. */
+    fun installed(context: Context): List<AppCard> =
+        chosenApps(saved(context), tvApps(context)).mapNotNull { card(context, it) }
+
+    /** Every TV app, for Edit apps. */
+    fun all(context: Context): AppList {
+        val installed = tvApps(context)
+        val shown = chosenApps(saved(context), installed).mapNotNull { card(context, it) }
+        val others = (installed - shown.map { it.packageName }.toSet()).mapNotNull { card(context, it) }
+        return AppList(shown + others.sortedBy { it.name.lowercase() }, shown.size)
+    }
+
+    fun save(context: Context, shown: List<String>) {
+        val packages = appsToSave(shown, saved(context), tvApps(context))
+        preferences(context).edit().putString(SHOWN, packages.joinToString(",")).apply()
+    }
+
+    private fun saved(context: Context): List<String>? =
+        preferences(context).getString(SHOWN, null)?.split(",")?.filter { it.isNotEmpty() }
+
+    private fun preferences(context: Context) = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+
+    /** Apps made for a TV, other than this one. */
+    private fun tvApps(context: Context): List<String> =
+        context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0)
+            .map { it.activityInfo.packageName }.distinct() - context.packageName
+
+    /** Null if it was uninstalled a moment ago. */
+    private fun card(context: Context, packageName: String): AppCard? {
         val pm = context.packageManager
-        return APPS.mapNotNull { pkg ->
-            val launch = pm.getLeanbackLaunchIntentForPackage(pkg) ?: return@mapNotNull null
-            val info = pm.getApplicationInfo(pkg, 0)
+        val launch = pm.getLeanbackLaunchIntentForPackage(packageName) ?: return null
+        return runCatching {
+            val info = pm.getApplicationInfo(packageName, 0)
             AppCard(
-                packageName = pkg,
+                packageName = packageName,
                 name = pm.getApplicationLabel(info).toString(),
                 banner = pm.getActivityBanner(launch) ?: pm.getApplicationBanner(info),
                 icon = pm.getApplicationIcon(info),
             )
-        }
+        }.getOrNull()
     }
 
     fun open(context: Context, packageName: String): Boolean {
