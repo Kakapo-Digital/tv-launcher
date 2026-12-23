@@ -23,11 +23,13 @@ data class HeroCard(val video: WatchNextItem?, val appName: String)
 
 data class TileRow(val label: String, val tiles: List<Tile>)
 
+sealed interface HomeSection
+
 /** An app and its videos. Up and down swaps between [rows] once you're in among the videos. */
-data class AppSection(val app: AppCard, val rows: List<TileRow>)
+data class AppSection(val app: AppCard, val rows: List<TileRow>) : HomeSection
 
 /** Suggestions from every service, with one row for each genre. */
-data class GenreSection(val title: String, val genres: List<TileRow>)
+data class GenreSection(val title: String, val genres: List<TileRow>) : HomeSection
 
 /**
  * The rows an app offers, best first. YouTube is for finding something new, the rest for carrying
@@ -52,8 +54,8 @@ fun appRows(
 
 data class Home(
     val hero: List<HeroCard>,
-    val apps: List<AppSection>,
-    val suggested: List<GenreSection>,
+    val sections: List<HomeSection>,
+    val usesTmdb: Boolean,
     val needsPermission: Boolean,
 )
 
@@ -83,6 +85,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     var home by mutableStateOf<Home?>(null)
         private set
 
+    private var sections: List<String> = emptyList()
     private var apps: List<AppCard> = emptyList()
 
     /** Goes up by one each time the page should return to the top. */
@@ -108,7 +111,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** After the apps have been edited. */
+    /** After the home screen has been edited. */
     fun reload() = refresh(canReadListings)
 
     var searchResults by mutableStateOf<SearchResults>(SearchResults.None)
@@ -153,9 +156,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun load(canReadListings: Boolean, popular: List<Pick>): Home {
         val context = getApplication<Application>()
-        // Keep the loaded banners unless an app has come or gone.
-        val installed = Apps.installed(context)
-        if (installed.map { it.packageName } != apps.map { it.packageName }) apps = installed
+        // Keep the loaded banners unless something has come, gone or moved.
+        val chosen = Apps.sections(context)
+        if (chosen != sections) {
+            apps = chosen.mapNotNull { Apps.card(context, it) }
+            sections = chosen
+        }
 
         val watching = if (canReadListings) attempt { WatchNext.read(context).jumpBackIn() }.orEmpty() else emptyList()
         val suggested = if (canReadListings) attempt { Suggestions.read(context) }.orEmpty() else emptyMap()
@@ -170,20 +176,26 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 liveFirst = isLiveTvTime(LocalDateTime.now()),
                 ::appName,
             ),
-            apps = apps.map { app ->
-                val inProgress = watching.filter { it.packageName == app.packageName }.map { it.toTile() }
-                fun popular(isFilm: Boolean) = popularOn(app.packageName, picks, isFilm, LocalDate.now()).map { it.toTile() }
-                AppSection(
-                    app,
-                    appRows(app.packageName, inProgress, suggested[app.packageName].orEmpty(), popular(isFilm = false), popular(isFilm = true)),
-                )
+            sections = sections.mapNotNull { id ->
+                when (id) {
+                    SUGGESTED_FILMS -> genreSection("Suggested movies", picks, isFilm = true)
+                    SUGGESTED_SHOWS -> genreSection("Suggested TV shows", picks, isFilm = false)
+                    else -> apps.firstOrNull { it.packageName == id }?.let { app ->
+                        val inProgress = watching.filter { it.packageName == id }.map { it.toTile() }
+                        fun popular(isFilm: Boolean) = popularOn(id, picks, isFilm, LocalDate.now()).map { it.toTile() }
+                        AppSection(app, appRows(id, inProgress, suggested[id].orEmpty(), popular(isFilm = false), popular(isFilm = true)))
+                    }
+                }
             },
-            suggested = listOf("Suggested movies" to true, "Suggested TV shows" to false).map { (title, isFilm) ->
-                GenreSection(title, picksByGenre(picks, isFilm, LocalDate.now()).map { (genre, found) -> TileRow(genre, found.map { it.toTile() }) })
-            }.filter { it.genres.isNotEmpty() },
+            usesTmdb = picks.isNotEmpty(),
             needsPermission = !canReadListings,
         )
     }
+
+    /** Null if there's nothing to suggest. */
+    private fun genreSection(title: String, picks: List<Pick>, isFilm: Boolean): GenreSection? =
+        picksByGenre(picks, isFilm, LocalDate.now()).map { (genre, found) -> TileRow(genre, found.map { it.toTile() }) }
+            .takeIf { it.isNotEmpty() }?.let { GenreSection(title, it) }
 
     private fun Pick.toTile() = Tile(
         packageName = packageName,

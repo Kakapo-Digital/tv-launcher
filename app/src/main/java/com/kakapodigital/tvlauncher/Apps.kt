@@ -22,18 +22,23 @@ val APPS = listOf(
     SPOTIFY_PACKAGE,
 )
 
+/** The rows of suggestions from every service. They take their place among the apps. */
+const val SUGGESTED_FILMS = "suggested:movies"
+const val SUGGESTED_SHOWS = "suggested:shows"
+
 /**
- * The apps on the home screen, in order. [saved] is what was picked in Edit apps, or null if nobody
- * has. A TV with none of the apps we start with shows everything it has instead.
+ * The home screen's sections, in order: each one is an app's package name, or a row of suggestions.
+ * [saved] is what was picked in Edit home screen, or null if nobody has. A TV with none of the apps
+ * we start with shows everything it has instead.
  */
-fun chosenApps(saved: List<String>?, installed: List<String>): List<String> {
-    val chosen = (saved ?: APPS).filter { it in installed }
-    return if (saved == null && chosen.isEmpty()) installed else chosen
+fun chosenSections(saved: List<String>?, available: List<String>): List<String> {
+    if (saved == null && APPS.none { it in available }) return available
+    return (saved ?: (APPS + SUGGESTED_FILMS + SUGGESTED_SHOWS)).filter { it in available }
 }
 
 /** What to save for [shown]. Chosen apps that aren't installed just now stay, for if they come back. */
-fun appsToSave(shown: List<String>, saved: List<String>?, installed: List<String>): List<String> =
-    shown + (saved ?: APPS).filter { it !in installed }
+fun sectionsToSave(shown: List<String>, saved: List<String>?, available: List<String>): List<String> =
+    shown + (saved ?: APPS).filter { it !in available }
 
 /** When live TV leads the row: around the 6pm news every day, and all evening on Sundays. */
 fun isLiveTvTime(now: LocalDateTime): Boolean {
@@ -46,27 +51,40 @@ class AppCard(val packageName: String, val name: String, val banner: Drawable?, 
 
 object Apps {
     private const val PREFERENCES = "apps"
-    private const val SHOWN = "shown"
+    private const val SECTIONS = "sections"
 
-    /** The home screen's apps. */
-    fun installed(context: Context): List<AppCard> =
-        chosenApps(saved(context), tvApps(context)).mapNotNull { card(context, it) }
+    /** From when only apps could be chosen, and the suggestions always came last. */
+    private const val APPS_ONLY = "shown"
 
-    /** Every TV app, for Edit apps. */
-    fun all(context: Context): AppList {
-        val installed = tvApps(context)
-        val shown = chosenApps(saved(context), installed).mapNotNull { card(context, it) }
-        val others = (installed - shown.map { it.packageName }.toSet()).mapNotNull { card(context, it) }
-        return AppList(shown + others.sortedBy { it.name.lowercase() }, shown.size)
+    /** What the home screen shows, in order. */
+    fun sections(context: Context): List<String> = chosenSections(saved(context), available(context))
+
+    /** Everything the home screen could show, for editing it. */
+    fun all(context: Context): SectionList {
+        val available = available(context)
+        val shown = chosenSections(saved(context), available)
+        val (on, off) = listOf(shown, available - shown.toSet()).map { ids -> ids.mapNotNull { section(context, it) } }
+        return SectionList(on + off.sortedBy { it.name.lowercase() }, on.size)
     }
 
     fun save(context: Context, shown: List<String>) {
-        val packages = appsToSave(shown, saved(context), tvApps(context))
-        preferences(context).edit().putString(SHOWN, packages.joinToString(",")).apply()
+        val sections = sectionsToSave(shown, saved(context), available(context))
+        preferences(context).edit().putString(SECTIONS, sections.joinToString(",")).apply()
     }
 
-    private fun saved(context: Context): List<String>? =
-        preferences(context).getString(SHOWN, null)?.split(",")?.filter { it.isNotEmpty() }
+    private fun saved(context: Context): List<String>? {
+        fun read(key: String) = preferences(context).getString(key, null)?.split(",")?.filter { it.isNotEmpty() }
+        return read(SECTIONS) ?: read(APPS_ONLY)?.plus(listOf(SUGGESTED_FILMS, SUGGESTED_SHOWS))
+    }
+
+    private fun available(context: Context): List<String> =
+        tvApps(context) + if (Search.available) listOf(SUGGESTED_FILMS, SUGGESTED_SHOWS) else emptyList()
+
+    private fun section(context: Context, id: String): Section? = when (id) {
+        SUGGESTED_FILMS -> Section(id, "Suggested movies", null)
+        SUGGESTED_SHOWS -> Section(id, "Suggested TV shows", null)
+        else -> card(context, id)?.let { Section(id, it.name, it.icon) }
+    }
 
     private fun preferences(context: Context) = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
@@ -76,7 +94,7 @@ object Apps {
             .map { it.activityInfo.packageName }.distinct() - context.packageName
 
     /** Null if it was uninstalled a moment ago. */
-    private fun card(context: Context, packageName: String): AppCard? {
+    fun card(context: Context, packageName: String): AppCard? {
         val pm = context.packageManager
         val launch = pm.getLeanbackLaunchIntentForPackage(packageName) ?: return null
         return runCatching {

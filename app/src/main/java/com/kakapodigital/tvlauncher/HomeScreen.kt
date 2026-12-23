@@ -68,13 +68,13 @@ fun HomeScreen(
     val searchFocus = remember { FocusRequester() }
     val settingsFocus = remember { FocusRequester() }
     var searching by remember { mutableStateOf(false) }
-    var editingApps by remember { mutableStateOf(false) }
+    var editingHome by remember { mutableStateOf(false) }
     var heroFocused by remember { mutableStateOf(false) }
     // Stays set while a settings screen is open, so coming back finds the row still there.
     var aboveHero by remember { mutableStateOf(false) }
     LaunchedEffect(model.topTrips) {
         searching = false
-        editingApps = false
+        editingHome = false
         heroState.index = 0
     }
     WhenTvSleeps(model::goToTop)
@@ -91,10 +91,10 @@ fun HomeScreen(
                 SearchScreen(model.searchResults, model.searchedServices(), model::search, onOpenVideo)
                 return@Box
             }
-            if (editingApps) {
+            if (editingHome) {
                 // However it closes, including the Home button.
                 DisposableEffect(Unit) { onDispose { model.reload() } }
-                EditApps(onDone = model::goToTop)
+                EditHome(onDone = model::goToTop)
                 return@Box
             }
             LaunchedEffect(model.topTrips) {
@@ -119,7 +119,7 @@ fun HomeScreen(
                             // Slides in above search on the way up. Without search it's always there.
                             AnimatedVisibility(aboveHero || !Search.available) {
                                 Box(Modifier.padding(bottom = 8.dp)) {
-                                    SettingsRow(settingsFocus, if (Search.available) searchFocus else heroFocus, onOpenSettings) { editingApps = true }
+                                    SettingsRow(settingsFocus, if (Search.available) searchFocus else heroFocus, onOpenSettings) { editingHome = true }
                                 }
                             }
                             if (Search.available) {
@@ -152,9 +152,13 @@ fun HomeScreen(
                         }
                     }
                 }
-                items(home.apps, key = { it.app.packageName }) { AppRow(it, openLive, onOpenVideo, onOpenApp) }
-                items(home.suggested, key = { it.title }) { GenreRow(it, onOpenVideo) }
-                if (home.suggested.isNotEmpty()) {
+                items(home.sections, key = { if (it is AppSection) it.app.packageName else (it as GenreSection).title }) {
+                    when (it) {
+                        is AppSection -> AppRow(it, openLive, onOpenVideo, onOpenApp)
+                        is GenreSection -> GenreRow(it, onOpenVideo)
+                    }
+                }
+                if (home.usesTmdb) {
                     item(key = "credit") {
                         // TMDB and JustWatch both ask to be credited where their data is used.
                         OneLine(
