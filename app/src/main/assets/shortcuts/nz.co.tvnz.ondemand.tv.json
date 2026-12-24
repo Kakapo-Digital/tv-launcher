@@ -1,0 +1,31 @@
+{
+  "app": "TVNZ+",
+  "shortcuts": [
+    {
+      "id": "tvnz-1",
+      "name": "TVNZ 1",
+      "live": true,
+      "onlyIn": ["NZ"],
+      "link": "https://www.tvnz.co.nz/player/channel/tvnz-1",
+      "starter": true,
+      "leads": [
+        { "from": "17:30", "to": "19:00" },
+        { "days": ["SUNDAY"], "from": "17:00" }
+      ]
+    },
+    {
+      "id": "tvnz-2",
+      "name": "TVNZ 2",
+      "live": true,
+      "onlyIn": ["NZ"],
+      "link": "https://www.tvnz.co.nz/player/channel/tvnz-2"
+    },
+    {
+      "id": "tvnz-duke",
+      "name": "DUKE",
+      "live": true,
+      "onlyIn": ["NZ"],
+      "link": "https://www.tvnz.co.nz/player/channel/tvnz-duke"
+    }
+  ]
+}

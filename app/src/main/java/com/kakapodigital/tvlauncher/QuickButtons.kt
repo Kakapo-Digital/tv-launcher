@@ -6,32 +6,28 @@ import java.time.LocalDateTime
 import org.json.JSONArray
 import org.json.JSONObject
 
-const val TVNZ_PACKAGE = "nz.co.tvnz.ondemand.tv"
+/** [Live] and [Link] come from the app's shortcuts, while [Pinned] ones are movies and shows. */
+enum class ButtonKind { Live, Link, Pinned }
 
 /**
- * A card that opens one place in an app: a live channel, or a movie or show someone pinned. It sits
- * beside the app in its section, and [onTop] puts it in the top carousel as well.
+ * A card that opens one place in an app: one of its shortcuts, or a movie or show someone pinned. It
+ * sits beside the app in its section, and [onTop] puts it in the top carousel as well. During its
+ * [leads] times it goes first there.
  */
-data class QuickButton(val id: String, val tile: Tile, val onTop: Boolean = false, val isLive: Boolean = false)
-
-private fun channel(id: String, name: String, packageName: String, link: String, onTop: Boolean = false) =
-    QuickButton(id, Tile(packageName, name, "Watch live now", artwork = null, link = link), onTop, isLive = true)
-
-/**
- * Buttons anyone can add, by holding OK on the app. The links are where each service's own website
- * plays the channel (checked 23 Dec 2026). The id is what gets saved, so don't change it.
- */
-val READY_MADE = listOf(
-    channel("tvnz-1", "TVNZ 1", TVNZ_PACKAGE, "https://www.tvnz.co.nz/player/channel/tvnz-1", onTop = true),
-    channel("tvnz-2", "TVNZ 2", TVNZ_PACKAGE, "https://www.tvnz.co.nz/player/channel/tvnz-2"),
-    channel("tvnz-duke", "DUKE", TVNZ_PACKAGE, "https://www.tvnz.co.nz/player/channel/tvnz-duke"),
+data class QuickButton(
+    val id: String,
+    val tile: Tile,
+    val onTop: Boolean = false,
+    val kind: ButtonKind = ButtonKind.Pinned,
+    val leads: List<Times> = emptyList(),
 )
 
 /** What a new install starts with. */
-val FIRST_BUTTONS = READY_MADE.take(1)
+fun firstButtons(shortcuts: List<AppShortcut>): List<QuickButton> =
+    shortcuts.filter { it.isStarter }.map { it.button(it.variants.first()).copy(onTop = true) }
 
 /** Whether this one leads the top carousel right now. */
-fun QuickButton.leadsAt(now: LocalDateTime): Boolean = id == "tvnz-1" && isLiveTvTime(now)
+fun QuickButton.leadsAt(now: LocalDateTime): Boolean = leads.any { it.includes(now) }
 
 /** The same for a title wherever it turns up, so that a pinned one is recognised in any row. */
 fun buttonId(packageName: String, title: String) = "$packageName|${title.lowercase()}"
@@ -51,15 +47,15 @@ fun QuickButton.upToDate(watching: List<WatchNextItem>): QuickButton {
 fun writeButtons(buttons: List<QuickButton>): String = JSONArray(
     buttons.map { button ->
         JSONObject().put("id", button.id).put("onTop", button.onTop).apply {
-            // Ready-made ones come from the list above, so that a corrected link reaches everyone.
-            if (READY_MADE.none { it.id == button.id }) put("tile", button.tile.toJson())
+            // Shortcuts are looked up again each time, so that a corrected link reaches everyone.
+            if (button.kind == ButtonKind.Pinned) put("tile", button.tile.toJson())
         }
     },
 ).toString()
 
-fun readButtons(saved: String): List<QuickButton> = JSONArray(saved).objects().mapNotNull { json ->
+fun readButtons(saved: String, shortcuts: List<AppShortcut>): List<QuickButton> = JSONArray(saved).objects().mapNotNull { json ->
     val id = json.getString("id")
-    val button = READY_MADE.firstOrNull { it.id == id } ?: json.optJSONObject("tile")?.let { QuickButton(id, it.toTile()) }
+    val button = shortcuts.flatMap { it.buttons() }.firstOrNull { it.id == id } ?: json.optJSONObject("tile")?.let { QuickButton(id, it.toTile()) }
     button?.copy(onTop = json.getBoolean("onTop"))
 }
 
@@ -86,11 +82,12 @@ object QuickButtons {
     private const val PREFERENCES = "quick_buttons"
     private const val BUTTONS = "buttons"
 
-    fun load(context: Context): List<QuickButton> {
-        val saved = preferences(context).getString(BUTTONS, null) ?: return FIRST_BUTTONS
-        return runCatching { readButtons(saved) }
+    /** Saved shortcuts are found among [all] of them. New installs start with those [suited] to the viewer. */
+    fun load(context: Context, all: List<AppShortcut>, suited: List<AppShortcut>): List<QuickButton> {
+        val saved = preferences(context).getString(BUTTONS, null) ?: return firstButtons(suited)
+        return runCatching { readButtons(saved, all) }
             .onFailure { Log.w("QuickButtons", "Couldn't read the saved buttons", it) }
-            .getOrDefault(FIRST_BUTTONS)
+            .getOrDefault(firstButtons(suited))
     }
 
     fun save(context: Context, buttons: List<QuickButton>) =

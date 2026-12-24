@@ -184,7 +184,10 @@ object Popular {
         }
     }
 
-    private fun readCache(context: Context): Pair<String, List<Pick>>? = runCatching {
+    /** What's in the file, so that going home doesn't read it all again. */
+    @Volatile private var inMemory: Pair<String, List<Pick>>? = null
+
+    private fun readCache(context: Context): Pair<String, List<Pick>>? = inMemory ?: runCatching {
         val saved = JSONObject(cacheFile(context).readText())
         check(saved.getInt("version") == CACHE_VERSION)
         (if (saved.has("fetched")) saved.getString("fetched") else saved.getString("day")) to saved.getJSONArray("picks").objects().map {
@@ -194,9 +197,10 @@ object Popular {
                 it.getJSONArray("genres").ints(),
             )
         }
-    }.getOrNull()
+    }.getOrNull()?.also { inMemory = it }
 
     private fun writeCache(context: Context, fetched: String, picks: List<Pick>) {
+        inMemory = fetched to picks
         val saved = picks.map {
             JSONObject().put("id", it.tmdbId).put("film", it.isFilm).put("app", it.packageName).put("title", it.title)
                 .put("year", it.year).put("rating", it.rating).put("art", it.artwork)

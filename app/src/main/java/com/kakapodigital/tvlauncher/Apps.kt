@@ -4,12 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.util.Log
-import java.time.DayOfWeek
-import java.time.LocalDateTime
-import java.time.LocalTime
 
 const val YOUTUBE_PACKAGE = "com.google.android.youtube.tv"
 const val SPOTIFY_PACKAGE = "com.spotify.tv.android"
+const val TVNZ_PACKAGE = "nz.co.tvnz.ondemand.tv"
 
 /** The apps to start with, until someone picks their own. Any that aren't installed are left out. */
 val APPS = listOf(
@@ -45,14 +43,7 @@ fun withApp(sections: List<String>, packageName: String): List<String> {
     return sections.take(lastApp + 1) + packageName + sections.drop(lastApp + 1)
 }
 
-/** When live TV leads the row: around the 6pm news every day, and all evening on Sundays. */
-fun isLiveTvTime(now: LocalDateTime): Boolean {
-    val time = now.toLocalTime()
-    val news = time >= LocalTime.of(17, 30) && time < LocalTime.of(19, 0)
-    return news || (now.dayOfWeek == DayOfWeek.SUNDAY && time >= LocalTime.of(17, 0))
-}
-
-class AppCard(val packageName: String, val name: String, val banner: Drawable?, val icon: Drawable)
+class AppCard(val packageName: String, val name: String, val banner: Drawable?, val icon: Drawable?)
 
 object Apps {
     private const val PREFERENCES = "apps"

@@ -7,7 +7,8 @@ It asks for your country and streaming services the first time it opens. It's ma
 - **Jump back in:** a looping carousel of what you're partway through, across the apps that publish to Android TV's shared Watch Next list. Films watched to the credits are left out.
 - **Search:** press up from the top carousel, then OK, to find a movie or TV show across all your services at once, and see which ones have it.
 - **Settings:** press up again from search for shortcuts to the screensaver and the TV's own settings. Edit buttons chooses which ones show.
-- **Quick buttons:** hold the middle button (OK) on any movie or show, in search too, to pin it beside its app or at the top. A pinned show opens at the episode you're up to, if its app shares that. Hold it on an app to add its live channels. Hold it on a button to move or remove it.
+- **Quick buttons:** hold the middle button (OK) on any movie or show, in search too, to pin it beside its app or at the top. A pinned show opens at the episode you're up to, if its app shares that. Hold it on a button to move or remove it.
+- **App shortcuts:** hold the middle button on an app to add its live channels or other places in it. Some come in several languages or countries. So far there are only shortcuts for TVNZ+, and [adding some for another app](CONTRIBUTING.md) takes one small file and no code.
 - **Live TV:** TVNZ 1 is there to start with if TVNZ+ is installed, and leads the top carousel around the 6pm news and on Sunday evenings.
 - **Edit home:** in the settings row, choose which apps and suggestions the home screen has, add any other TV app, and put them all in your order.
 - **Services:** in the settings row, change your country and which streaming services to suggest from and search. Around 30 are supported, mostly in New Zealand, Australia, the UK and the US.
@@ -55,8 +56,8 @@ Without one, everything else still works. The token is built into the APK, so do
 
 ## Make it yours
 
-- The apps a new install starts with, and live TV times: `Apps.kt`
-- The live channels people can add: `READY_MADE` in `QuickButtons.kt`. Additions for other apps and countries are welcome, as long as you've checked the link opens on a TV
+- The apps a new install starts with: `Apps.kt`
+- App shortcuts, and when live TV goes first: the files in `app/src/main/assets/shortcuts`. See [CONTRIBUTING.md](CONTRIBUTING.md)
 - Which suggestion rows each app shows: `Suggestions.kt`
 - Streaming services: `SERVICES` in `Services.kt`. Each needs its TMDB provider id and its Android TV app id
 - Rating cut-offs: `Popular.kt`

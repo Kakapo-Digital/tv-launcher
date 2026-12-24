@@ -17,8 +17,7 @@ class MainActivity : ComponentActivity() {
     private val model: HomeViewModel by viewModels()
     private var opening: Job? = null
 
-    // onResume runs after the prompt closes and refreshes, so there's nothing to do here.
-    private val askPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val askPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,10 +33,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        model.refresh(checkSelfPermission(READ_TV_LISTINGS) == PackageManager.PERMISSION_GRANTED)
+    // Not onResume, which also runs for every press of Home while already here.
+    override fun onStart() {
+        super.onStart()
+        refresh()
     }
+
+    private fun refresh() = model.refresh(checkSelfPermission(READ_TV_LISTINGS) == PackageManager.PERMISSION_GRANTED)
 
     /** The Home button, or opening the app again while it's running. */
     override fun onNewIntent(intent: Intent) {

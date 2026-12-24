@@ -10,13 +10,13 @@ class HomeTest {
         heroCards(watching, buttons, { liveNow }) { "App" }.map { it.tile.title }
 
     @Test fun liveOpensTheCarouselAtLiveTimesAndEndsItOtherwise() {
-        assertEquals(listOf("TVNZ 1", "Film"), hero(listOf(film), FIRST_BUTTONS, liveNow = true))
-        assertEquals(listOf("Film", "TVNZ 1"), hero(listOf(film), FIRST_BUTTONS))
+        assertEquals(listOf("TVNZ 1", "Film"), hero(listOf(film), firstButtons(SHORTCUTS), liveNow = true))
+        assertEquals(listOf("Film", "TVNZ 1"), hero(listOf(film), firstButtons(SHORTCUTS)))
     }
 
     @Test fun pinnedTitlesComeFirstAndOnlyOnce() {
         val pinned = Tile("app", "film", null, null, "https://a.nz/1").toButton(onTop = true)
-        assertEquals(listOf("film", "TVNZ 1"), hero(listOf(film), listOf(pinned) + FIRST_BUTTONS))
+        assertEquals(listOf("film", "TVNZ 1"), hero(listOf(film), listOf(pinned) + firstButtons(SHORTCUTS)))
         assertEquals(listOf("Film"), hero(listOf(film), listOf(pinned.copy(onTop = false))))
     }
 

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +53,14 @@ object Palette {
 
 val SidePadding = 48.dp
 
+/**
+ * Keeps the next row or so ready in each direction. Building one takes a Chromecast several frames,
+ * which shows as a stutter if it's left until the row is needed. More would use memory it's short of.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private val KeepReady = LazyLayoutCacheWindow(aheadFraction = 0.6f, behindFraction = 0.4f)
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     model: HomeViewModel,
@@ -61,7 +71,7 @@ fun HomeScreen(
     onStart: (Intent) -> Unit,
 ) {
     // None of this is saved, so a restarted launcher always opens at the top.
-    val list = remember { LazyListState() }
+    val list = remember { LazyListState(KeepReady) }
     val heroState = remember { CarouselState() }
     val heroFocus = remember { FocusRequester() }
     val searchFocus = remember { FocusRequester() }
@@ -72,16 +82,17 @@ fun HomeScreen(
     // Stays set while a settings screen is open, so coming back finds the row still there.
     var aboveHero by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<HoldMenu?>(null) }
-    fun hold(face: Face) {
-        val home = model.home ?: return
+    // Remembered, because a new one each time would redraw every row whenever anything here changes.
+    val hold = remember(model) { hold@{ face: Face ->
+        val home = model.home ?: return@hold
         val packageName = when (face) {
             is Face.App -> face.app.packageName
             is Face.Button -> face.button.tile.packageName
             is Face.Video -> face.tile.packageName
         }
-        val app = home.sections.filterIsInstance<AppSection>().firstOrNull { it.app.packageName == packageName }?.app
-        menu = holdMenu(face, app?.name, home.buttons, model::changeButtons)
-    }
+        val section = home.sections.filterIsInstance<AppSection>().firstOrNull { it.app.packageName == packageName }
+        menu = holdMenu(face, section?.app?.name, home.buttons, section?.shortcuts.orEmpty(), { menu = it }, model::changeButtons)
+    } }
     LaunchedEffect(model.topTrips) {
         menu = null
         searching = false
@@ -100,7 +111,7 @@ fun HomeScreen(
                         searching = false
                         model.search("")
                     }
-                    SearchScreen(model.searchResults, model.searchedServices(), model::search, ::hold, onOpenVideo)
+                    SearchScreen(model.searchResults, model.searchedServices(), model::search, hold, onOpenVideo)
                     return@Box
                 }
                 when (model.setup) {
@@ -187,8 +198,8 @@ fun HomeScreen(
                     }
                     items(home.sections, key = { if (it is AppSection) it.app.packageName else (it as GenreSection).title }) {
                         when (it) {
-                            is AppSection -> AppRow(it, ::hold, onOpenVideo, onOpenApp)
-                            is GenreSection -> GenreRow(it, ::hold, onOpenVideo)
+                            is AppSection -> AppRow(it, hold, onOpenVideo, onOpenApp)
+                            is GenreSection -> GenreRow(it, hold, onOpenVideo)
                         }
                     }
                     if (home.usesTmdb) {
@@ -205,7 +216,7 @@ fun HomeScreen(
             }
             menu?.let {
                 HoldMenuPanel(it)
-                BackHandler { menu = null }
+                BackHandler { menu = it.previous }
             }
         }
     }

@@ -85,7 +85,8 @@ sealed interface Face {
 fun AppRow(section: AppSection, onHold: (Face) -> Unit, onOpenVideo: (Tile) -> Unit, onOpenApp: (String) -> Unit) {
     val app = section.app
     val lead = remember(app, section.buttons) { listOf(Face.App(app)) + section.buttons.map { Face.Button(it) } }
-    CardRow(lead, section.rows, onHold, onOpenVideo, onOpenApp) { row ->
+    val hint = "Hold the middle button to add shortcuts".takeIf { section.shortcuts.notIn(section.buttons).isNotEmpty() }
+    CardRow(lead, section.rows, onHold, onOpenVideo, onOpenApp, hint) { row ->
         Header(app.name) {
             section.rows.forEachIndexed { index, it ->
                 val selected = index == row
@@ -185,6 +186,7 @@ fun CardRow(
     onHold: (Face) -> Unit,
     onOpenVideo: (Tile) -> Unit,
     onOpenApp: (String) -> Unit,
+    appHint: String? = null,
     header: @Composable (row: Int) -> Unit,
 ) {
     val state = remember { CarouselState() }
@@ -272,6 +274,7 @@ fun CardRow(
                 // Fills the space the smaller cards leave beside the big one.
                 Caption(
                     selected,
+                    appHint,
                     Modifier
                         .align(Alignment.BottomStart)
                         .padding(start = SidePadding + BigCard.width + Gap, end = SidePadding, bottom = 4.dp),
@@ -346,10 +349,9 @@ fun BoxScope.TileFace(tile: Tile) {
 
 /** Only the selected card is named, which keeps the row clean. */
 @Composable
-private fun Caption(selected: Face, modifier: Modifier) {
+private fun Caption(selected: Face, appHint: String?, modifier: Modifier) {
     val (title, detail) = when (selected) {
-        is Face.App -> "Open ${selected.app.name}" to
-            "Hold the middle button to add live channels".takeIf { READY_MADE.any { it.tile.packageName == selected.app.packageName } }
+        is Face.App -> "Open ${selected.app.name}" to appHint
         is Face.Button -> selected.button.tile.title to selected.button.tile.detail
         is Face.Video -> selected.tile.title to selected.tile.detail
     }

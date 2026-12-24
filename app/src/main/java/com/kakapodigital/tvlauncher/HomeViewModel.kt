@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -36,7 +37,13 @@ data class TileRow(val label: String, val tiles: List<Tile>)
 sealed interface HomeSection
 
 /** An app and its videos. Up and down swaps between [rows] once you're in among the videos. */
-data class AppSection(val app: AppCard, val buttons: List<QuickButton>, val rows: List<TileRow>) : HomeSection
+data class AppSection(
+    val app: AppCard,
+    val buttons: List<QuickButton>,
+    val rows: List<TileRow>,
+    /** The ones that could be added. */
+    val shortcuts: List<AppShortcut>,
+) : HomeSection
 
 /** Suggestions from every service, with one row for each genre. */
 data class GenreSection(val title: String, val genres: List<TileRow>) : HomeSection
@@ -72,7 +79,7 @@ data class Home(
 )
 
 /**
- * Pinned titles come first, after any live channel whose time it is. Other live channels go last,
+ * Pinned titles come first, after anything whose time it is. Other live channels go last,
  * and since the carousel loops, that leaves them one press to the left of the start.
  */
 fun heroCards(
@@ -81,8 +88,8 @@ fun heroCards(
     leadsNow: (QuickButton) -> Boolean,
     appName: (String) -> String,
 ): List<HeroCard> {
-    val (live, pinned) = buttons.filter { it.onTop }.partition { it.isLive }
-    val (leading, other) = live.partition(leadsNow)
+    val (leading, rest) = buttons.filter { it.onTop }.partition(leadsNow)
+    val (other, pinned) = rest.partition { it.kind == ButtonKind.Live }
     val pinnedIds = pinned.map { it.id }
     val videos = watching.filter { buttonId(it.packageName, it.headline) !in pinnedIds }.map { HeroCard.Video(it, appName(it.packageName)) }
     return (leading + pinned).map { HeroCard.Button(it) } + videos + other.map { HeroCard.Button(it) }
@@ -115,6 +122,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var canReadListings = false
+    private var refreshing: Job? = null
 
     /** Where to suggest and search for. Null until it's been chosen. */
     var country by mutableStateOf<String?>(null)
@@ -150,7 +158,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     /** Runs each time the home screen comes back, so it reflects what was just watched. */
     fun refresh(canReadListings: Boolean) {
         this.canReadListings = canReadListings
-        viewModelScope.launch {
+        refreshing?.cancel()
+        refreshing = viewModelScope.launch {
             // Show what we have straight away, then add today's picks if they need fetching.
             country = withContext(Dispatchers.IO) { Choices.country(getApplication()) }
             if (country == null && Search.available && !asked) {
@@ -226,7 +235,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val watching = if (canReadListings) attempt { WatchNext.read(context).jumpBackIn() }.orEmpty() else emptyList()
         val suggested = if (canReadListings) attempt { Suggestions.read(context) }.orEmpty() else emptyMap()
 
-        val allButtons = QuickButtons.load(context)
+        val everyShortcut = AppShortcuts.all(context)
+        val shortcuts = everyShortcut.suitedTo(country ?: Choices.likelyCountry(context), Locale.getDefault().language)
+        val allButtons = QuickButtons.load(context, everyShortcut, shortcuts)
         val buttons = allButtons.filter { button -> apps.any { it.packageName == button.tile.packageName } }.map { it.upToDate(watching) }
 
         val started = watching.map { it.headline.lowercase() }.toSet()
@@ -245,7 +256,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                         fun popular(isFilm: Boolean) = popularOn(id, picks, isFilm, LocalDate.now()).map { it.toTile() }.others()
                         val inProgress = watching.filter { it.packageName == id }.map { it.toTile() }.others()
                         val rows = appRows(id, inProgress, suggested[id].orEmpty().others(), popular(isFilm = false), popular(isFilm = true))
-                        AppSection(app, pinned, rows)
+                        AppSection(app, pinned, rows, shortcuts.filter { it.packageName == id })
                     }
                 }
             },

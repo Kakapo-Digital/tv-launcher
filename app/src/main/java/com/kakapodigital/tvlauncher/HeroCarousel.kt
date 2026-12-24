@@ -1,5 +1,6 @@
 package com.kakapodigital.tvlauncher
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -147,26 +150,37 @@ private fun EmptyFace() {
     }
 }
 
-/** A live channel, or whatever was pinned. */
+/** One of the app's shortcuts, or whatever was pinned. */
 @Composable
-fun BoxScope.ButtonFace(button: QuickButton) = if (button.isLive) LiveFace(button.tile) else TileFace(button.tile)
+fun BoxScope.ButtonFace(button: QuickButton) = when (button.kind) {
+    ButtonKind.Live -> ShortcutFace(button.tile, listOf(Palette.LiveRed, Color(0xFF3A0D12)), isLive = true)
+    ButtonKind.Link -> ShortcutFace(button.tile, listOf(Color(0xFF1F5C4A), Color(0xFF0C211B)), isLive = false)
+    ButtonKind.Pinned -> {
+        TileFace(button.tile)
+        Image(
+            painterResource(R.drawable.pin),
+            "Pinned",
+            Modifier.align(Alignment.TopEnd).padding(12.dp).background(Palette.Background.copy(alpha = 0.8f), CircleShape).padding(7.dp).size(18.dp),
+        )
+    }
+}
 
 @Composable
-private fun LiveFace(tile: Tile) {
+private fun ShortcutFace(tile: Tile, colors: List<Color>, isLive: Boolean) {
     Column(
         Modifier.fillMaxSize()
-            .background(Brush.linearGradient(listOf(Palette.LiveRed, Color(0xFF3A0D12))))
+            .background(Brush.linearGradient(colors))
             .padding(28.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom),
     ) {
-        Text(
+        if (isLive) Text(
             "LIVE",
             Modifier.background(Color.White, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
             color = Palette.LiveRed,
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.labelMedium,
         )
-        Text(tile.title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.displaySmall)
+        Text(tile.title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.displaySmall)
         tile.detail?.let { Text(it, color = Color.White, style = MaterialTheme.typography.bodyLarge) }
     }
 }

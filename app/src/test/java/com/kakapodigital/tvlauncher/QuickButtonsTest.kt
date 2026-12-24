@@ -6,19 +6,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuickButtonsTest {
+    private val TVNZ_2 = SHORTCUTS.flatMap { it.buttons() }.first { it.id == "tvnz-2" }
     private val tile = Tile("app", "Show", "Detail", "https://a.nz/art", "https://a.nz/1")
     private fun watching(title: String, link: String?) = WatchNextItem("app", title, "Episode 2", 10, 100, 0, link, null)
 
     @Test fun savesAndReadsButtons() {
         val pick = Pick(7, true, "app", "Found", "", 0.0, "https://a.nz/art")
-        val buttons = listOf(READY_MADE[1].copy(onTop = true), tile.toButton(onTop = false), tile.copy(title = "Found", detail = null, link = "", pick = pick, titleOnCard = true).toButton(onTop = true))
-        assertEquals(buttons, readButtons(writeButtons(buttons)))
-        assertEquals(emptyList<QuickButton>(), readButtons(writeButtons(emptyList())))
+        val buttons = listOf(TVNZ_2.copy(onTop = true), tile.toButton(onTop = false), tile.copy(title = "Found", detail = null, link = "", pick = pick, titleOnCard = true).toButton(onTop = true))
+        assertEquals(buttons, readButtons(writeButtons(buttons), SHORTCUTS))
+        assertEquals(emptyList<QuickButton>(), readButtons(writeButtons(emptyList()), SHORTCUTS))
     }
 
-    @Test fun readyMadeButtonsAlwaysUseTheLatestLink() {
-        assertTrue("tvnz.co.nz" !in writeButtons(READY_MADE))
-        assertEquals(emptyList<QuickButton>(), readButtons("""[{"id":"gone","onTop":true}]"""))
+    @Test fun shortcutsAlwaysUseTheLatestLink() {
+        assertTrue("tvnz.co.nz" !in writeButtons(listOf(TVNZ_2)))
+        assertEquals(emptyList<QuickButton>(), readButtons("""[{"id":"gone","onTop":true}]""", SHORTCUTS))
     }
 
     @Test fun aPinnedShowOpensAtTheLatestEpisode() {
@@ -36,7 +37,7 @@ class QuickButtonsTest {
 
     @Test fun holdingOffersToPinThenToUndoIt() {
         var buttons = emptyList<QuickButton>()
-        fun menu(appName: String? = "App") = holdMenu(Face.Video(tile), appName, buttons) { buttons = it }
+        fun menu(appName: String? = "App") = holdMenu(Face.Video(tile), appName, buttons, emptyList(), {}) { buttons = it }
         menu().options[1].action()
         assertTrue(buttons.single().onTop)
         assertEquals(listOf("Take off the top", "Unpin", "Cancel"), menu().options.map { it.label })
